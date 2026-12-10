@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Banca Desk | Live MIS & Signals</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0a1a;
+    --panel: #1a1228;
+    --panel2: #241833;
+    --border: #3d2a55;
+    --text: #f3eef8;
+    --muted: #a894c0;
+    --gold: #d4a84b;
+    --gold-dim: #c9a24b33;
+    --green: #2ecc71;
+    --red: #e74c3c;
+    --blue: #5b8def;
+    --radius: 14px;
+    --shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  a { color: var(--gold); }
+  button, input, select, textarea { font: inherit; }
+  .hidden { display: none !important; }
+
+  /* ---- Login ---- */
+  #loginScreen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+      radial-gradient(ellipse at 20% 20%, #3d1f6b55, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, #2a1a4a55, transparent 50%),
+      var(--bg);
+  }
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+  }
+  .login-card h1 {
+    font-size: 1.6rem;
+    margin-bottom: 4px;
+    background: linear-gradient(90deg, var(--gold), #f0d78c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .login-card .sub { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--gold);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-weight: 600;
+    transition: .15s;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #d4a84b, #b8892e);
+    color: #1a1008;
+    width: 100%;
+  }
+  .btn-gold:hover { filter: brightness(1.08); }
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text);
+  }
+  .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+  .btn-mini {
+    padding: 5px 10px;
+    font-size: .75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .btn-mini:hover { border-color: var(--gold); color: var(--gold); }
+  .err { color: var(--red); font-size: .85rem; margin-top: 10px; min-height: 1.2em; }
+
+  /* ---- App shell ---- */
+  #app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 240px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 20px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .brand {
+    font-size: 1.15rem;
+    font-weight: 800;
+    padding: 8px 10px 18px;
+    color: var(--gold);
+    letter-spacing: .02em;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 10px;
+    color: var(--muted);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    text-align: left;
+    width: 100%;
+    font-weight: 500;
+  }
+  .nav-item:hover, .nav-item.active {
+    background: var(--gold-dim);
+    color: var(--gold);
+  }
+  .nav-item .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    margin-left: auto;
+    display: none;
+  }
+  .nav-item.has-live .dot { display: block; }
+  .sidebar-foot {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: .8rem;
+    color: var(--muted);
+  }
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .topbar h2 { font-size: 1.15rem; flex: 1; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 700;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+  }
+  .pill.live { border-color: #2ecc7155; color: var(--green); }
+  .pill.offline { border-color: #e74c3c55; color: var(--red); }
+  .content { padding: 20px 22px 40px; flex: 1; overflow: auto; }
+
+  /* ---- Cards / panels ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .kpi .label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .value { font-size: 1.45rem; font-weight: 800; margin-top: 6px; color: var(--gold); }
+  .kpi .sub { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .panel h3 { font-size: 1rem; margin-bottom: 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: .85rem; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .88rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: uppercase; }
+  td.num, th.num { text-align: right; }
+  .table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+
+  .signal-row {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    background: var(--panel2);
+    animation: fadeIn .35s ease;
+  }
+  .signal-row.new { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold-dim); }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .signal-kind {
+    font-size: .7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--gold-dim);
+    color: var(--gold);
+    height: fit-content;
+  }
+  .signal-body { flex: 1; min-width: 0; }
+  .signal-body b { display: block; margin-bottom: 2px; }
+  .signal-meta { font-size: .75rem; color: var(--muted); margin-top: 4px; }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .form-row input, .form-row select, .form-row textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+  }
+  textarea { min-height: 72px; resize: vertical; }
+
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+    transition: .15s;
+  }
+  .dropzone:hover, .dropzone.drag {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: var(--gold-dim);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--panel);
+    border: 1px solid var(--gold);
+    color: var(--text);
+    padding: 12px 18px;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    z-index: 9999;
+    animation: fadeIn .25s ease;
+  }
+
+  @media (max-width: 800px) {
+    #app { flex-direction: column; }
+    .sidebar {
+      width: 100%;
+      flex-direction: row;
+      flex-wrap: wrap;
+      padding: 10px;
+      gap: 4px;
+    }
+    .brand { width: 100%; padding-bottom: 8px; }
+    .nav-item { flex: 1; min-width: 100px; justify-content: center; }
+    .sidebar-foot { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="loginScreen">
+  <div class="login-card">
+    <h1>Banca Desk</h1>
+    <p class="sub">Live MIS · Real-time Signals · Free host</p>
+    <div class="field">
+      <label>Role</label>
+      <select id="loginRole">
+        <option value="dealer">Dealer</option>
+        <option value="admin">Admin / Team Leader</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Your name</label>
+      <input id="loginName" placeholder="e.g. Rahul Sharma" autocomplete="name">
+    </div>
+    <div class="field">
+      <label>PIN (optional desk lock)</label>
+      <input id="loginPin" type="password" placeholder="Leave blank if not set" autocomplete="current-password">
+    </div>
+    <button class="btn btn-gold" id="loginBtn">Enter desk</button>
+    <p class="err" id="loginErr"></p>
+    <p class="small muted" style="margin-top:16px;">
+      Hosted on GitHub Pages · Signals on Supabase Realtime (instant)
+    </p>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="app" class="hidden">
+  <aside class="sidebar">
+    <div class="brand">Banca Desk</div>
+    <button class="nav-item active" data-view="home">🏠 Home</button>
+    <button class="nav-item" data-view="signals" id="navSignals">📡 Signals <span class="dot"></span></button>
+    <button class="nav-item" data-view="dashboard">📊 Dashboard</button>
+    <button class="nav-item" data-view="nca">🎯 NCA Board</button>
+    <button class="nav-item" data-view="upload">📤 Upload data</button>
+    <button class="nav-item" data-view="calls">📞 Call log</button>
+    <button class="nav-item" data-view="settings">⚙️ Settings</button>
+    <div class="sidebar-foot">
+      <div id="userLabel">—</div>
+      <button class="btn btn-ghost" style="margin-top:10px;width:100%;padding:8px;" id="logoutBtn">Logout</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <h2 id="viewTitle">Home</h2>
+      <span class="pill" id="rtStatus"><span>●</span> Connecting…</span>
+      <span class="pill" id="dataPill">No data loaded</span>
+    </header>
+
+    <div class="content">
+      <!-- HOME -->
+      <section id="view-home" class="view">
+        <div class="grid" id="homeKpis">
+          <div class="kpi"><div class="label">Revenue (loaded)</div><div class="value" id="kpiRev">₹0</div><div class="sub">From Daily MIS</div></div>
+          <div class="kpi"><div class="label">Trades</div><div class="value" id="kpiTrades">0</div><div class="sub">Rows in memory</div></div>
+          <div class="kpi"><div class="label">Clients</div><div class="value" id="kpiClients">0</div><div class="sub">Unique Client IDs</div></div>
+          <div class="kpi"><div class="label">Live signals</div><div class="value" id="kpiSignals">0</div><div class="sub">Today</div></div>
+        </div>
+        <div class="panel">
+          <h3>Desk briefing</h3>
+          <p class="muted small" id="briefingText">Load Daily MIS on the Upload tab, then post Signals — every open browser updates instantly.</p>
+        </div>
+        <div class="panel">
+          <h3>Quick signal</h3>
+          <div class="form-row">
+            <input id="qClient" placeholder="Client ID">
+            <input id="qTitle" placeholder="Title / alert">
+            <select id="qKind">
+              <option value="alert">Alert</option>
+              <option value="note">Note</option>
+              <option value="star">★ Important</option>
+              <option value="todo">To-do</option>
+              <option value="call">Call update</option>
+            </select>
+          </div>
+          <textarea id="qBody" placeholder="Details (optional)"></textarea>
+          <div style="margin-top:10px;">
+            <button class="btn btn-gold" style="width:auto;" id="qSendBtn">Send live signal</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SIGNALS -->
+      <section id="view-signals" class="view hidden">
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <h3 style="margin:0;">Live Signals feed</h3>
+            <span class="small muted">Updates in real time via WebSocket — no 60s refresh</span>
+          </div>
+          <div id="signalsFeed">
+            <p class="muted">Waiting for connection…</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- DASHBOARD -->
+      <section id="view-dashboard" class="view hidden">
+        <div class="grid" id="dashKpis"></div>
+        <div class="panel">
+          <h3>Top clients by brokerage</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Client</th><th>Dealer</th><th class="num">Volume</th><th class="num">Brokerage</th><th class="num">Trades</th></tr></thead>
+              <tbody id="topClientsBody"><tr><td colspan="5" class="muted">Upload Daily MIS first.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- NCA -->
+      <section id="view-nca" class="view hidden">
+        <div class="grid" id="ncaKpis">
+          <div class="kpi"><div class="label">Total leads</div><div class="value" id="ncaTotal">0</div></div>
+          <div class="kpi"><div class="label">Fresh / pending</div><div class="value" id="ncaFresh">0</div></div>
+          <div class="kpi"><div class="label">Called today</div><div class="value" id="ncaCalled">0</div></div>
+          <div class="kpi"><div class="label">Connected</div><div class="value" id="ncaConn">0</div></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+            <h3 style="margin:0;flex:1;">NCA Board</h3>
+            <input id="ncaSearch" placeholder="Search client / city / dealer" style="max-width:220px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);">
+            <select id="ncaFilterStatus" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);">
+              <option value="all">All statuses</option>
+              <option value="fresh">Fresh / pending</option>
+              <option value="called">Already called</option>
+              <option value="connected">Connected</option>
+            </select>
+            <select id="ncaFilterDealer" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);">
+              <option value="ALL">All dealers</option>
+            </select>
+          </div>
+          <p class="small muted" style="margin-bottom:10px;">Upload NCA Excel on Upload tab (type = NCA / leads). Log call updates status live via Signals.</p>
+          <div class="table-scroll" style="max-height:520px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Name</th>
+                  <th>City</th>
+                  <th>Dealer</th>
+                  <th>Status</th>
+                  <th>Lead / note</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="ncaBody">
+                <tr><td colspan="7" class="muted">Upload NCA file first (Upload → type NCA).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- UPLOAD -->
+      <section id="view-upload" class="view hidden">
+        <div class="panel">
+          <h3>Upload Daily MIS / Holdings / NCA</h3>
+          <p class="muted small" style="margin-bottom:12px;">
+            Files stay in <b>your browser</b> (localStorage). OneDrive is optional — only if you still want to share bulk files with the team offline.
+            Signals never use OneDrive; they go to Supabase.
+          </p>
+          <div class="dropzone" id="dropzone">
+            Drop Excel / CSV here or click to choose<br>
+            <span class="small">Supports .xlsx · .xls · .csv</span>
+          </div>
+          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" multiple>
+          <div style="margin-top:12px;" class="form-row">
+            <select id="uploadType">
+              <option value="daily">Daily MIS</option>
+              <option value="holdings">Holdings</option>
+              <option value="nca">NCA / leads</option>
+              <option value="mapping">Client mapping</option>
+            </select>
+          </div>
+          <p class="small muted" id="uploadStatus"></p>
+        </div>
+      </section>
+
+      <!-- CALLS -->
+      <section id="view-calls" class="view hidden">
+        <div class="panel">
+          <h3>Log a call</h3>
+          <div class="form-row">
+            <input id="cClient" placeholder="Client ID">
+            <input id="cName" placeholder="Client name">
+            <select id="cOutcome">
+              <option>Connected — will trade</option>
+              <option>Connected — follow-up</option>
+              <option>Connected — not interested</option>
+              <option>Not connected</option>
+              <option>Busy / callback</option>
+            </select>
+            <input id="cFollowup" type="date">
+          </div>
+          <textarea id="cNote" placeholder="Note"></textarea>
+          <div style="margin-top:10px;">
+            <button class="btn btn-gold" style="width:auto;" id="cSaveBtn">Save call (live)</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Recent calls</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Date</th><th>Client</th><th>Outcome</th><th>By</th><th>Note</th></tr></thead>
+              <tbody id="callsBody"><tr><td colspan="5" class="muted">No calls yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="view-settings" class="view hidden">
+        <div class="panel">
+          <h3>Supabase connection</h3>
+          <p class="muted small" style="margin-bottom:12px;">
+            1) Click green <b>Connect</b> at top of Supabase project (or Settings → API Keys).<br>
+            2) Project URL looks like <code>https://xxxx.supabase.co</code><br>
+            3) Use <b>Publishable key</b> (<code>sb_publishable_…</code>) — safe for browser.<br>
+            Never paste Secret key. Values stay only in this browser.
+          </p>
+          <div class="field">
+            <label>Project URL</label>
+            <input id="cfgUrl" placeholder="https://xxxxxxxx.supabase.co">
+          </div>
+          <div class="field">
+            <label>Publishable key (or legacy anon)</label>
+            <input id="cfgKey" placeholder="sb_publishable_… or eyJ…">
+          </div>
+          <div class="field">
+            <label>Optional desk PIN (local)</label>
+            <input id="cfgPin" type="password" placeholder="Set a PIN to protect this browser">
+          </div>
+          <button class="btn btn-gold" style="width:auto;" id="cfgSaveBtn">Save & connect</button>
+          <p class="small muted" id="cfgStatus" style="margin-top:10px;"></p>
+        </div>
+        <div class="panel">
+          <h3>Data in this browser</h3>
+          <p class="small muted" id="storageInfo">—</p>
+          <button class="btn btn-ghost" style="width:auto;margin-top:8px;" id="clearDataBtn">Clear local MIS data</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Banca Desk Online — GitHub Pages + Supabase Realtime
+   ============================================================ */
+
+const LS = {
+  get(k, def) {
+    try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); }
+    catch { return def; }
+  },
+  set(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn(e); }
+  }
+};
+
+const STATE = {
+  user: null,
+  supabase: null,
+  channel: null,
+  signals: [],
+  calls: [],
+  daily: LS.get('bd_daily', []),
+  holdings: LS.get('bd_holdings', []),
+  nca: LS.get('bd_nca', []),
+  mapping: LS.get('bd_mapping', []),
+  rtConnected: false
+};
+
+const fmtINR = (n) => {
+  n = Number(n) || 0;
+  return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+};
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2800);
+}
+
+/* ---------- Supabase ---------- */
+function getConfig() {
+  return {
+    url: LS.get('bd_supabase_url', '') || '',
+    key: LS.get('bd_supabase_key', '') || '',
+    pin: LS.get('bd_pin', '') || ''
+  };
+}
+
+function initSupabase() {
+  const { url, key } = getConfig();
+  if (!url || !key) {
+    setRtStatus(false, 'Configure Supabase in Settings');
+    return null;
+  }
+  try {
+    if (STATE.channel) {
+      try { STATE.supabase?.removeChannel(STATE.channel); } catch {}
+      STATE.channel = null;
+    }
+    STATE.supabase = window.supabase.createClient(url, key, {
+      realtime: { params: { eventsPerSecond: 10 } }
+    });
+    return STATE.supabase;
+  } catch (e) {
+    console.error(e);
+    setRtStatus(false, 'Invalid keys');
+    return null;
+  }
+}
+
+function setRtStatus(ok, text) {
+  STATE.rtConnected = !!ok;
+  const el = document.getElementById('rtStatus');
+  if (!el) return;
+  el.className = 'pill ' + (ok ? 'live' : 'offline');
+  el.innerHTML = '<span>●</span> ' + (text || (ok ? 'Live' : 'Offline'));
+  const nav = document.getElementById('navSignals');
+  if (nav) nav.classList.toggle('has-live', ok);
+}
+
+async function connectRealtime() {
+  const sb = initSupabase();
+  if (!sb) return;
+
+  // Initial load
+  try {
+    const { data, error } = await sb
+      .from('signals')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(80);
+    if (error) throw error;
+    STATE.signals = data || [];
+    renderSignals();
+    updateHomeKpis();
+  } catch (e) {
+    console.warn('signals load', e);
+    setRtStatus(false, 'DB error — check schema');
+    document.getElementById('signalsFeed').innerHTML =
+      '<p class="muted">Could not load signals. Run <code>sql/schema.sql</code> in Supabase SQL Editor, then reconnect.</p>';
+  }
+
+  try {
+    const { data } = await sb
+      .from('call_log')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    STATE.calls = data || [];
+    renderCalls();
+  } catch (e) { console.warn('calls load', e); }
+
+  // Realtime subscription — instant push
+  const channel = sb
+    .channel('signals-live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'signals' },
+      (payload) => {
+        if (payload.eventType === 'INSERT') {
+          STATE.signals.unshift(payload.new);
+          STATE.signals = STATE.signals.slice(0, 100);
+          renderSignals(payload.new.id);
+          updateHomeKpis();
+          toast('New signal: ' + (payload.new.title || payload.new.kind));
+        } else if (payload.eventType === 'UPDATE') {
+          const i = STATE.signals.findIndex(s => s.id === payload.new.id);
+          if (i >= 0) STATE.signals[i] = payload.new;
+          else STATE.signals.unshift(payload.new);
+          renderSignals();
+        } else if (payload.eventType === 'DELETE') {
+          STATE.signals = STATE.signals.filter(s => s.id !== payload.old.id);
+          renderSignals();
+        }
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'call_log' },
+      (payload) => {
+        STATE.calls.unshift(payload.new);
+        STATE.calls = STATE.calls.slice(0, 80);
+        renderCalls();
+        try { renderNcaBoard(); } catch(e) {}
+        toast('Call logged: ' + (payload.new.client_id || ''));
+      }
+    )
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') setRtStatus(true, 'Live · real-time');
+      else if (status === 'CHANNEL_ERROR') setRtStatus(false, 'Channel error');
+      else if (status === 'TIMED_OUT') setRtStatus(false, 'Timed out');
+      else setRtStatus(false, status);
+    });
+
+  STATE.channel = channel;
+}
+
+async function sendSignal({ dealer, client_id, client_name, kind, title, body }) {
+  const sb = STATE.supabase || initSupabase();
+  if (!sb) {
+    toast('Configure Supabase first (Settings)');
+    switchView('settings');
+    return;
+  }
+  const row = {
+    dealer: dealer || (STATE.user?.name || ''),
+    client_id: client_id || '',
+    client_name: client_name || '',
+    kind: kind || 'note',
+    title: title || kind || 'Signal',
+    body: body || '',
+    by_user: STATE.user?.name || '',
+    payload: {}
+  };
+  const { error } = await sb.from('signals').insert(row);
+  if (error) {
+    console.error(error);
+    toast('Send failed: ' + error.message);
+  } else {
+    // Realtime will paint it; optimistic clear
+    document.getElementById('qClient').value = '';
+    document.getElementById('qTitle').value = '';
+    document.getElementById('qBody').value = '';
+  }
+}
+
+async function saveCall() {
+  const sb = STATE.supabase || initSupabase();
+  if (!sb) {
+    toast('Configure Supabase first');
+    return;
+  }
+  const row = {
+    call_date: todayISO(),
+    dealer: STATE.user?.name || '',
+    client_id: document.getElementById('cClient').value.trim(),
+    client_name: document.getElementById('cName').value.trim(),
+    outcome: document.getElementById('cOutcome').value,
+    note: document.getElementById('cNote').value.trim(),
+    followup: document.getElementById('cFollowup').value || null,
+    by_user: STATE.user?.name || '',
+    source: 'manual'
+  };
+  if (!row.client_id) {
+    toast('Client ID required');
+    return;
+  }
+  const { error } = await sb.from('call_log').insert(row);
+  if (error) toast('Save failed: ' + error.message);
+  else {
+    document.getElementById('cClient').value = '';
+    document.getElementById('cName').value = '';
+    document.getElementById('cNote').value = '';
+    // also post a signal
+    await sendSignal({
+      client_id: row.client_id,
+      client_name: row.client_name,
+      kind: 'call',
+      title: row.outcome,
+      body: row.note
+    });
+  }
+}
+
+/* ---------- Render ---------- */
+function renderSignals(highlightId) {
+  const box = document.getElementById('signalsFeed');
+  if (!box) return;
+  if (!STATE.signals.length) {
+    box.innerHTML = '<p class="muted">No signals yet. Post one from Home.</p>';
+    return;
+  }
+  box.innerHTML = STATE.signals.map(s => {
+    const isNew = highlightId && s.id === highlightId;
+    const t = s.created_at ? new Date(s.created_at).toLocaleString('en-IN') : '';
+    return `<div class="signal-row${isNew ? ' new' : ''}">
+      <span class="signal-kind">${esc(s.kind)}</span>
+      <div class="signal-body">
+        <b>${esc(s.title)}</b>
+        <div class="small">${esc(s.body || '')}</div>
+        <div class="signal-meta">${esc(s.client_id || '—')} · ${esc(s.by_user || s.dealer || '')} · ${esc(t)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderCalls() {
+  const body = document.getElementById('callsBody');
+  if (!body) return;
+  if (!STATE.calls.length) {
+    body.innerHTML = '<tr><td colspan="5" class="muted">No calls yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = STATE.calls.map(c =>
+    `<tr>
+      <td>${esc(c.call_date || c.created_at?.slice(0,10) || '')}</td>
+      <td>${esc(c.client_id)} ${c.client_name ? '<span class="muted">· '+esc(c.client_name)+'</span>' : ''}</td>
+      <td>${esc(c.outcome)}</td>
+      <td>${esc(c.by_user || c.dealer)}</td>
+      <td class="small">${esc(c.note || '')}</td>
+    </tr>`
+  ).join('');
+}
+
+function summarizeDaily() {
+  const rows = STATE.daily || [];
+  let rev = 0, vol = 0;
+  const clients = new Set();
+  const byClient = {};
+  rows.forEach(r => {
+    const br = Number(r.TotalBrkg ?? r['Total Brkg'] ?? r.Brokerage ?? 0) || 0;
+    const v = Number(r.TotalVolume ?? r['Total Volume'] ?? r.Volume ?? 0) || 0;
+    const cid = String(r.ClientID ?? r.ClientId ?? r['Client ID'] ?? '').trim();
+    rev += br; vol += v;
+    if (cid) {
+      clients.add(cid.toLowerCase());
+      if (!byClient[cid]) byClient[cid] = { id: cid, dealer: r['Mapped Dealer'] || r.Dealer || '—', vol: 0, brkg: 0, n: 0 };
+      byClient[cid].vol += v;
+      byClient[cid].brkg += br;
+      byClient[cid].n += 1;
+    }
+  });
+  const top = Object.values(byClient).sort((a,b) => b.brkg - a.brkg).slice(0, 25);
+  return { rev, vol, trades: rows.length, clients: clients.size, top };
+}
+
+function updateHomeKpis() {
+  const s = summarizeDaily();
+  document.getElementById('kpiRev').textContent = fmtINR(s.rev);
+  document.getElementById('kpiTrades').textContent = s.trades.toLocaleString('en-IN');
+  document.getElementById('kpiClients').textContent = s.clients.toLocaleString('en-IN');
+  const todaySig = STATE.signals.filter(x => (x.created_at || '').slice(0,10) === todayISO()).length;
+  document.getElementById('kpiSignals').textContent = todaySig;
+
+  const pill = document.getElementById('dataPill');
+  if (s.trades) pill.textContent = s.trades.toLocaleString('en-IN') + ' MIS rows';
+  else pill.textContent = 'No data loaded';
+
+  document.getElementById('briefingText').textContent =
+    s.trades
+      ? `Loaded ${s.trades.toLocaleString('en-IN')} trades · ${s.clients} clients · brokerage ${fmtINR(s.rev)}. Signals are live across all open desks.`
+      : 'Load Daily MIS on the Upload tab, then post Signals — every open browser updates instantly.';
+}
+
+function renderDashboard() {
+  const s = summarizeDaily();
+  const grid = document.getElementById('dashKpis');
+  grid.innerHTML = `
+    <div class="kpi"><div class="label">Brokerage</div><div class="value">${fmtINR(s.rev)}</div></div>
+    <div class="kpi"><div class="label">Volume</div><div class="value">${fmtINR(s.vol)}</div></div>
+    <div class="kpi"><div class="label">Trades</div><div class="value">${s.trades.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="label">Clients</div><div class="value">${s.clients}</div></div>`;
+  const body = document.getElementById('topClientsBody');
+  if (!s.top.length) {
+    body.innerHTML = '<tr><td colspan="5" class="muted">Upload Daily MIS first.</td></tr>';
+    return;
+  }
+  body.innerHTML = s.top.map(r =>
+    `<tr>
+      <td>${esc(r.id)}</td>
+      <td>${esc(r.dealer)}</td>
+      <td class="num">${fmtINR(r.vol)}</td>
+      <td class="num">${fmtINR(r.brkg)}</td>
+      <td class="num">${r.n}</td>
+    </tr>`
+  ).join('');
+}
+
+/* ---------- Upload ---------- */
+function parseSheet(file, type) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        resolve(rows);
+      } catch (err) { reject(err); }
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+async function handleFiles(files) {
+  const type = document.getElementById('uploadType').value;
+  const status = document.getElementById('uploadStatus');
+  let total = 0;
+  for (const f of files) {
+    status.textContent = 'Reading ' + f.name + '…';
+    try {
+      const rows = await parseSheet(f, type);
+      if (type === 'daily') {
+        STATE.daily = STATE.daily.concat(rows);
+        LS.set('bd_daily', STATE.daily);
+      } else if (type === 'holdings') {
+        STATE.holdings = STATE.holdings.concat(rows);
+        LS.set('bd_holdings', STATE.holdings);
+      } else if (type === 'nca') {
+        STATE.nca = STATE.nca.concat(rows);
+        LS.set('bd_nca', STATE.nca);
+      } else {
+        STATE.mapping = STATE.mapping.concat(rows);
+        LS.set('bd_mapping', STATE.mapping);
+      }
+      total += rows.length;
+    } catch (e) {
+      status.textContent = 'Failed: ' + e.message;
+      return;
+    }
+  }
+  status.textContent = `Loaded ${total.toLocaleString('en-IN')} rows into ${type}. Stored in this browser only.`;
+  updateHomeKpis();
+  renderDashboard();
+  if (type === 'nca') renderNcaBoard();
+  toast('Data loaded');
+}
+
+/* ---------- Navigation / auth ---------- */
+
+/* ---------- NCA Board ---------- */
+function ncaRowFields(r) {
+  const cid = String(r.ClientID ?? r.ClientId ?? r['Client ID'] ?? r.client_id ?? '').trim();
+  const name = String(r.ClientName ?? r.Name ?? r['Client Name'] ?? r.client_name ?? '').trim();
+  const city = String(r.City ?? r.city ?? r.Location ?? '').trim();
+  const dealer = String(r.MappedDealer ?? r['Mapped Dealer'] ?? r.Dealer ?? r.dealer ?? '').trim();
+  const status = String(r.Status ?? r.Funnel ?? r.status ?? r.LeadStatus ?? '').trim();
+  const lead = String(r.Lead ?? r.Note ?? r.Remarks ?? r.Source ?? '').trim();
+  return { cid, name, city, dealer, status, lead, raw: r };
+}
+
+function ncaCalledSet() {
+  const set = new Set();
+  (STATE.calls || []).forEach(c => {
+    const id = String(c.client_id || '').toLowerCase();
+    if (id) set.add(id);
+  });
+  (STATE.signals || []).forEach(s => {
+    if (String(s.kind || '').toLowerCase() === 'call') {
+      const id = String(s.client_id || '').toLowerCase();
+      if (id) set.add(id);
+    }
+  });
+  return set;
+}
+
+function ncaConnectedSet() {
+  const set = new Set();
+  (STATE.calls || []).forEach(c => {
+    if (/connect/i.test(String(c.outcome || ''))) {
+      const id = String(c.client_id || '').toLowerCase();
+      if (id) set.add(id);
+    }
+  });
+  return set;
+}
+
+function getNcaFiltered() {
+  const q = (document.getElementById('ncaSearch')?.value || '').trim().toLowerCase();
+  const st = document.getElementById('ncaFilterStatus')?.value || 'all';
+  const dlr = document.getElementById('ncaFilterDealer')?.value || 'ALL';
+  const called = ncaCalledSet();
+  const connected = ncaConnectedSet();
+  const rows = (STATE.nca || []).map(ncaRowFields).filter(r => r.cid);
+  return rows.filter(r => {
+    if (dlr !== 'ALL' && r.dealer !== dlr) return false;
+    if (STATE.user && STATE.user.role !== 'admin' && dlr === 'ALL') {
+      // dealers see own + unmapped by default when filter ALL — show all uploaded; optional tighten later
+    }
+    const isCalled = called.has(r.cid.toLowerCase());
+    const isConn = connected.has(r.cid.toLowerCase());
+    if (st === 'fresh' && isCalled) return false;
+    if (st === 'called' && !isCalled) return false;
+    if (st === 'connected' && !isConn) return false;
+    if (!q) return true;
+    const blob = (r.cid + ' ' + r.name + ' ' + r.city + ' ' + r.dealer + ' ' + r.lead).toLowerCase();
+    return blob.includes(q);
+  });
+}
+
+function renderNcaBoard() {
+  const list = (STATE.nca || []).map(ncaRowFields).filter(r => r.cid);
+  const called = ncaCalledSet();
+  const connected = ncaConnectedSet();
+  const fresh = list.filter(r => !called.has(r.cid.toLowerCase())).length;
+  const calledN = list.filter(r => called.has(r.cid.toLowerCase())).length;
+  const connN = list.filter(r => connected.has(r.cid.toLowerCase())).length;
+  const el = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = String(v); };
+  el('ncaTotal', list.length.toLocaleString('en-IN'));
+  el('ncaFresh', fresh.toLocaleString('en-IN'));
+  el('ncaCalled', calledN.toLocaleString('en-IN'));
+  el('ncaConn', connN.toLocaleString('en-IN'));
+
+  // dealer filter options
+  const sel = document.getElementById('ncaFilterDealer');
+  if (sel) {
+    const dealers = [...new Set(list.map(r => r.dealer).filter(Boolean))].sort();
+    const cur = sel.value || 'ALL';
+    sel.innerHTML = '<option value="ALL">All dealers</option>' +
+      dealers.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+  }
+
+  const filtered = getNcaFiltered();
+  const body = document.getElementById('ncaBody');
+  if (!body) return;
+  if (!list.length) {
+    body.innerHTML = '<tr><td colspan="7" class="muted">Upload NCA file first (Upload → type = NCA / leads).</td></tr>';
+    return;
+  }
+  if (!filtered.length) {
+    body.innerHTML = '<tr><td colspan="7" class="muted">No rows match filters.</td></tr>';
+    return;
+  }
+  // Cap for UI performance
+  const max = 300;
+  const slice = filtered.slice(0, max);
+  body.innerHTML = slice.map(r => {
+    const isCalled = called.has(r.cid.toLowerCase());
+    const isConn = connected.has(r.cid.toLowerCase());
+    let stLabel = r.status || 'Pending';
+    let stClass = 'muted';
+    if (isConn) { stLabel = 'Connected'; stClass = ''; }
+    else if (isCalled) { stLabel = 'Called'; stClass = ''; }
+    else { stLabel = stLabel || 'Fresh'; }
+    return `<tr>
+      <td class="row-name">${esc(r.cid)}</td>
+      <td>${esc(r.name)}</td>
+      <td>${esc(r.city)}</td>
+      <td>${esc(r.dealer)}</td>
+      <td><span class="pill ${stClass}">${esc(stLabel)}</span></td>
+      <td class="small">${esc(r.lead)}</td>
+      <td><button type="button" class="btn-mini nca-log" data-cid="${esc(r.cid)}" data-name="${esc(r.name)}">Log call</button></td>
+    </tr>`;
+  }).join('') + (filtered.length > max
+    ? `<tr><td colspan="7" class="muted">Showing ${max} of ${filtered.length.toLocaleString('en-IN')} — refine search/filters.</td></tr>`
+    : '');
+}
+
+// NCA filter listeners + log call from board
+document.addEventListener('input', (e) => {
+  if (e.target && (e.target.id === 'ncaSearch')) renderNcaBoard();
+});
+document.addEventListener('change', (e) => {
+  if (e.target && (e.target.id === 'ncaFilterStatus' || e.target.id === 'ncaFilterDealer')) renderNcaBoard();
+});
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('.nca-log');
+  if (!btn) return;
+  const cid = btn.getAttribute('data-cid') || '';
+  const name = btn.getAttribute('data-name') || '';
+  switchView('calls');
+  const c = document.getElementById('cClient');
+  const n = document.getElementById('cName');
+  if (c) c.value = cid;
+  if (n) n.value = name;
+  toast('Client loaded in Call log — save to push live signal');
+});
+
+
+function switchView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+  const el = document.getElementById('view-' + name);
+  if (el) el.classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', n.dataset.view === name);
+  });
+  const titles = {
+    home: 'Home', signals: 'Live Signals', dashboard: 'Dashboard', nca: 'NCA Board',
+    upload: 'Upload data', calls: 'Call log', settings: 'Settings'
+  };
+  document.getElementById('viewTitle').textContent = titles[name] || name;
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'signals') renderSignals();
+  if (name === 'nca') renderNcaBoard();
+  if (name === 'settings') {
+    const cfg = getConfig();
+    document.getElementById('cfgUrl').value = cfg.url;
+    document.getElementById('cfgKey').value = cfg.key;
+    document.getElementById('cfgPin').value = cfg.pin;
+    document.getElementById('storageInfo').textContent =
+      `Daily MIS: ${(STATE.daily||[]).length} rows · Holdings: ${(STATE.holdings||[]).length} · NCA: ${(STATE.nca||[]).length}`;
+  }
+}
+
+function enterApp(user) {
+  STATE.user = user;
+  LS.set('bd_user', user);
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('userLabel').textContent = `${user.role === 'admin' ? 'Admin' : 'Dealer'}: ${user.name}`;
+  updateHomeKpis();
+  connectRealtime();
+}
+
+function logout() {
+  STATE.user = null;
+  LS.set('bd_user', null);
+  if (STATE.channel && STATE.supabase) {
+    try { STATE.supabase.removeChannel(STATE.channel); } catch {}
+  }
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+
+/* ---------- Wire UI ---------- */
+document.getElementById('loginBtn').onclick = () => {
+  const name = document.getElementById('loginName').value.trim();
+  const role = document.getElementById('loginRole').value;
+  const pin = document.getElementById('loginPin').value;
+  const err = document.getElementById('loginErr');
+  if (!name) { err.textContent = 'Enter your name'; return; }
+  const savedPin = getConfig().pin;
+  if (savedPin && pin !== savedPin) { err.textContent = 'Wrong PIN'; return; }
+  err.textContent = '';
+  enterApp({ name, role });
+};
+
+document.getElementById('logoutBtn').onclick = logout;
+
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.onclick = () => switchView(btn.dataset.view);
+});
+
+document.getElementById('qSendBtn').onclick = () => {
+  sendSignal({
+    client_id: document.getElementById('qClient').value.trim(),
+    kind: document.getElementById('qKind').value,
+    title: document.getElementById('qTitle').value.trim() || document.getElementById('qKind').value,
+    body: document.getElementById('qBody').value.trim()
+  });
+};
+
+document.getElementById('cSaveBtn').onclick = saveCall;
+
+document.getElementById('cfgSaveBtn').onclick = () => {
+  const url = document.getElementById('cfgUrl').value.trim().replace(/\/$/, '');
+  const key = document.getElementById('cfgKey').value.trim();
+  const pin = document.getElementById('cfgPin').value;
+  LS.set('bd_supabase_url', url);
+  LS.set('bd_supabase_key', key);
+  LS.set('bd_pin', pin);
+  document.getElementById('cfgStatus').textContent = 'Saved. Connecting…';
+  connectRealtime();
+  setTimeout(() => {
+    document.getElementById('cfgStatus').textContent = STATE.rtConnected
+      ? 'Connected — real-time active'
+      : 'Saved. If offline, check URL/key and that schema.sql was run.';
+  }, 1200);
+};
+
+document.getElementById('clearDataBtn').onclick = () => {
+  if (!confirm('Clear all local MIS / holdings / NCA from this browser?')) return;
+  STATE.daily = []; STATE.holdings = []; STATE.nca = []; STATE.mapping = [];
+  LS.set('bd_daily', []); LS.set('bd_holdings', []); LS.set('bd_nca', []); LS.set('bd_mapping', []);
+  updateHomeKpis();
+  renderDashboard();
+  toast('Local data cleared');
+};
+
+const dz = document.getElementById('dropzone');
+const fi = document.getElementById('fileInput');
+dz.onclick = () => fi.click();
+dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drag'); };
+dz.ondragleave = () => dz.classList.remove('drag');
+dz.ondrop = (e) => {
+  e.preventDefault();
+  dz.classList.remove('drag');
+  if (e.dataTransfer.files?.length) handleFiles(e.dataTransfer.files);
+};
+fi.onchange = () => { if (fi.files?.length) handleFiles(fi.files); };
+
+/* Auto-login if session exists */
+(function boot() {
+  const u = LS.get('bd_user', null);
+  if (u && u.name) enterApp(u);
+  else {
+    const cfg = getConfig();
+    if (!cfg.url || !cfg.key) {
+      // hint on first visit
+    }
+  }
+})();
+</script>
+</body>
+</html>
