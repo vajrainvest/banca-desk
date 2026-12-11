@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Banca Desk | Live MIS & Signals</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -298,6 +299,12 @@
     background: var(--gold-dim);
   }
 
+  .chart-box { min-height: 120px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: .85rem; }
+  .bar-row .bar-label { width: 110px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .bar-row .bar-track { flex: 1; height: 12px; background: var(--panel2); border-radius: 99px; overflow: hidden; }
+  .bar-row .bar-fill { height: 100%; background: linear-gradient(90deg, var(--gold), #e8c56a); border-radius: 99px; }
+  .bar-row .bar-val { width: 90px; text-align: right; font-weight: 600; }
   .toast {
     position: fixed;
     bottom: 24px;
@@ -350,7 +357,9 @@
       <input id="loginPin" type="password" placeholder="Leave blank if not set" autocomplete="current-password">
     </div>
     <button class="btn btn-gold" id="loginBtn">Enter desk</button>
+    <button type="button" class="btn btn-ghost" id="resetPinBtn" style="width:100%;margin-top:8px;">Forgot / reset PIN</button>
     <p class="err" id="loginErr"></p>
+    <p class="small muted" id="pinHint" style="margin-top:8px;"></p>
     <p class="small muted" style="margin-top:16px;">
       Hosted on GitHub Pages · Signals on Supabase Realtime (instant)
     </p>
@@ -365,7 +374,14 @@
     <button class="nav-item" data-view="signals" id="navSignals">📡 Signals <span class="dot"></span></button>
     <button class="nav-item" data-view="dashboard">📊 Dashboard</button>
     <button class="nav-item" data-view="nca">🎯 NCA Board</button>
-    <button class="nav-item" data-view="upload">📤 Upload data</button>
+    <button class="nav-item" data-view="files">☁️ Cloud files</button>
+    <button class="nav-item" data-view="holdings">📦 Holdings</button>
+    <button class="nav-item" data-view="growth">🌱 Growth</button>
+    <button class="nav-item" data-view="incentives">💰 Incentives</button>
+    <button class="nav-item" data-view="mtf">📈 MTF</button>
+    <button class="nav-item" data-view="analysis">📉 Analysis</button>
+    <button class="nav-item" data-view="reports">📄 Reports</button>
+    <button class="nav-item" data-view="upload">📤 Local upload</button>
     <button class="nav-item" data-view="calls">📞 Call log</button>
     <button class="nav-item" data-view="settings">⚙️ Settings</button>
     <div class="sidebar-foot">
@@ -486,6 +502,218 @@
         </div>
       </section>
 
+
+      <!-- CLOUD FILES -->
+      <section id="view-files" class="view hidden">
+        <div class="panel">
+          <h3>Cloud file library</h3>
+          <p class="muted small" style="margin-bottom:12px;">
+            Upload Excel/CSV from any PC → stored on Supabase → download on any other PC.
+            This is how you move MIS / NCA / holdings between office (Zscaler) and home.
+            Free tier ~1 GB total storage.
+          </p>
+          <div class="form-row">
+            <select id="fileCategory">
+              <option value="daily">Daily MIS</option>
+              <option value="holdings">Holdings</option>
+              <option value="nca">NCA / leads</option>
+              <option value="mapping">Mapping</option>
+              <option value="other">Other</option>
+            </select>
+            <input id="fileNote" placeholder="Note (optional)">
+            <button class="btn btn-gold" style="width:auto;" id="cloudUploadBtn" type="button">Upload to cloud</button>
+          </div>
+          <input type="file" id="cloudFileInput" accept=".xlsx,.xls,.csv,.zip,.pdf" class="hidden" multiple>
+          <p class="small muted" id="cloudUploadStatus"></p>
+          <div class="table-scroll" style="margin-top:14px;max-height:480px;">
+            <table>
+              <thead><tr><th>When</th><th>Name</th><th>Category</th><th class="num">Size</th><th>By</th><th>Note</th><th></th></tr></thead>
+              <tbody id="cloudFilesBody"><tr><td colspan="7" class="muted">Connect Supabase to list files.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOLDINGS -->
+      <section id="view-holdings" class="view hidden">
+        <div class="grid">
+          <div class="kpi"><div class="label">Holdings rows</div><div class="value" id="holdRows">0</div></div>
+          <div class="kpi"><div class="label">Est. value</div><div class="value" id="holdVal">₹0</div></div>
+          <div class="kpi"><div class="label">Clients</div><div class="value" id="holdClients">0</div></div>
+          <div class="kpi"><div class="label">Pledge ideas</div><div class="value" id="holdPledgeN">0</div></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+            <h3 style="margin:0;flex:1;">Holdings &amp; pledge</h3>
+            <input id="holdSearch" placeholder="Search client / scrip" style="max-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);">
+            <select id="holdViewMode" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);">
+              <option value="clients">By client</option>
+              <option value="rows">Raw rows</option>
+              <option value="pledge">Pledge opportunities</option>
+            </select>
+          </div>
+          <p class="small muted" style="margin-bottom:10px;">Pledge list = high holding value + low/zero recent MIS brokerage (load Daily MIS + Holdings).</p>
+          <div class="table-scroll" style="max-height:480px;">
+            <table>
+              <thead id="holdingsHead"><tr><th>Client</th><th>Name / scrip</th><th class="num">Value</th><th class="num">Scrips</th><th class="num">MIS brkg</th><th></th></tr></thead>
+              <tbody id="holdingsBody"><tr><td colspan="6" class="muted">Load holdings (Local or Cloud → Load here).</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- GROWTH -->
+      <section id="view-growth" class="view hidden">
+        <div class="grid" id="growthKpis">
+          <div class="kpi"><div class="label">Quiet clients</div><div class="value" id="gQuiet">0</div><div class="sub">Had trades, silent 14+ days</div></div>
+          <div class="kpi"><div class="label">F&amp;O focus</div><div class="value" id="gFno">0</div><div class="sub">Product contains F&amp;O / FO / OPT</div></div>
+          <div class="kpi"><div class="label">Sleeping giants</div><div class="value" id="gSleep">0</div><div class="sub">Holdings high, MIS brkg low</div></div>
+          <div class="kpi"><div class="label">Revival list</div><div class="value" id="gRevival">0</div><div class="sub">Top priority calls</div></div>
+        </div>
+        <div class="panel">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+            <h3 style="margin:0;flex:1;">Growth / revival board</h3>
+            <select id="growthTab" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);">
+              <option value="quiet">Quiet traders</option>
+              <option value="fno">F&amp;O / derivatives</option>
+              <option value="sleep">Sleeping giants</option>
+              <option value="top">Top 20 to call</option>
+            </select>
+          </div>
+          <div class="table-scroll" style="max-height:480px;">
+            <table>
+              <thead><tr><th>#</th><th>Client</th><th>Dealer</th><th class="num">Brokerage</th><th class="num">Trades</th><th>Last trade</th><th>Why</th><th></th></tr></thead>
+              <tbody id="growthBody"><tr><td colspan="8" class="muted">Load Daily MIS (and Holdings for sleeping giants).</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- INCENTIVES -->
+      <section id="view-incentives" class="view hidden">
+        <div class="panel" style="border-color:#e8d5a3;">
+          <h3>My slab position</h3>
+          <div class="form-row" style="margin-bottom:12px;">
+            <div class="field" style="margin:0;">
+              <label>Dealer (blank = you)</label>
+              <input id="slabDealer" placeholder="Dealer name">
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Monthly target ₹ (optional)</label>
+              <input id="slabTarget" type="number" placeholder="e.g. 150000">
+            </div>
+            <div class="field" style="margin:0;align-self:end;">
+              <button class="btn btn-gold" style="width:auto;" type="button" id="slabRecalcBtn">Recalculate</button>
+            </div>
+          </div>
+          <div id="slabCard" class="muted small">Load Daily MIS to see slab progress.</div>
+        </div>
+        <div class="panel">
+          <h3>Team / dealer leaderboard</h3>
+          <div class="table-scroll" style="max-height:360px;">
+            <table>
+              <thead><tr><th>Dealer</th><th class="num">MTD brkg</th><th class="num">Trades</th><th>Slab</th><th class="num">To next slab</th><th class="num">vs target</th></tr></thead>
+              <tbody id="incBody"><tr><td colspan="6" class="muted">Load Daily MIS first.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Slab-hacker call ideas</h3>
+          <p class="small muted">Clients that can push you toward the next slab (highest brokerage in your book).</p>
+          <div class="table-scroll" style="max-height:280px;">
+            <table>
+              <thead><tr><th>#</th><th>Client</th><th class="num">Your brkg</th><th class="num">Trades</th><th></th></tr></thead>
+              <tbody id="slabHackBody"><tr><td colspan="5" class="muted">—</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+
+      <!-- MTF -->
+      <section id="view-mtf" class="view hidden">
+        <div class="grid">
+          <div class="kpi"><div class="label">MTF volume</div><div class="value" id="mtfVol">₹0</div></div>
+          <div class="kpi"><div class="label">MTF brokerage</div><div class="value" id="mtfBrkg">₹0</div></div>
+          <div class="kpi"><div class="label">MTF clients</div><div class="value" id="mtfClients">0</div></div>
+          <div class="kpi"><div class="label">MTF rows</div><div class="value" id="mtfRows">0</div></div>
+        </div>
+        <div class="panel">
+          <h3>MTF from Daily MIS (Product = MTF)</h3>
+          <p class="small muted">Uses rows where Product/Segment contains MTF. Load Daily MIS first.</p>
+          <div class="table-scroll" style="max-height:420px;">
+            <table>
+              <thead><tr><th>Client</th><th>Dealer</th><th class="num">Volume</th><th class="num">Brokerage</th><th class="num">Trades</th><th></th></tr></thead>
+              <tbody id="mtfBody"><tr><td colspan="6" class="muted">No MTF rows.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>MTF under-leveraged (holdings high, little MTF brkg)</h3>
+          <div class="table-scroll" style="max-height:320px;">
+            <table>
+              <thead><tr><th>Client</th><th class="num">Holding</th><th class="num">MTF brkg</th><th class="num">All brkg</th><th></th></tr></thead>
+              <tbody id="mtfGapBody"><tr><td colspan="5" class="muted">Need Holdings + MIS.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ANALYSIS -->
+      <section id="view-analysis" class="view hidden">
+        <div class="grid" id="analysisKpis"></div>
+        <div class="panel">
+          <h3>Brokerage by dealer</h3>
+          <div id="chartDealer" class="chart-box"></div>
+        </div>
+        <div class="panel">
+          <h3>Daily trend (last 30 dates in file)</h3>
+          <div id="chartTrend" class="chart-box"></div>
+        </div>
+        <div class="panel">
+          <h3>Product mix</h3>
+          <div id="chartProduct" class="chart-box"></div>
+        </div>
+        <div class="panel">
+          <h3>Top branches</h3>
+          <div class="table-scroll" style="max-height:280px;">
+            <table>
+              <thead><tr><th>Branch</th><th class="num">Brokerage</th><th class="num">Volume</th><th class="num">Trades</th></tr></thead>
+              <tbody id="branchBody"><tr><td colspan="4" class="muted">—</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="view-reports" class="view hidden">
+        <div class="panel">
+          <h3>Export reports (CSV)</h3>
+          <p class="small muted">Downloads run in your browser from currently loaded data — no server copy.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+            <button type="button" class="btn btn-gold" style="width:auto;" id="repMisBtn">Daily MIS summary by client</button>
+            <button type="button" class="btn btn-ghost" style="width:auto;" id="repDealerBtn">Dealer leaderboard</button>
+            <button type="button" class="btn btn-ghost" style="width:auto;" id="repMtfBtn">MTF clients</button>
+            <button type="button" class="btn btn-ghost" style="width:auto;" id="repPledgeBtn">Pledge opportunities</button>
+            <button type="button" class="btn btn-ghost" style="width:auto;" id="repGrowthBtn">Growth quiet list</button>
+            <button type="button" class="btn btn-ghost" style="width:auto;" id="repCallsBtn">Call log (loaded live)</button>
+          </div>
+          <p class="small muted" id="repStatus" style="margin-top:12px;"></p>
+        </div>
+        <div class="panel">
+          <h3>Slab reference</h3>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Slab</th><th class="num">From ₹</th><th>Label</th></tr></thead>
+              <tbody id="slabRefBody"></tbody>
+            </table>
+          </div>
+          <p class="small muted" style="margin-top:8px;">Edit defaults in Settings note or ask admin to match firm circular.</p>
+        </div>
+      </section>
+
+
       <!-- UPLOAD -->
       <section id="view-upload" class="view hidden">
         <div class="panel">
@@ -572,6 +800,34 @@
           <h3>Data in this browser</h3>
           <p class="small muted" id="storageInfo">—</p>
           <button class="btn btn-ghost" style="width:auto;margin-top:8px;" id="clearDataBtn">Clear local MIS data</button>
+        </div>
+        <div class="panel">
+          <h3>How multi-PC works</h3>
+          <p class="small muted">
+            <b>Signals &amp; calls</b> = live on Supabase (all PCs).<br>
+            <b>Excel MIS / NCA / holdings</b> = upload once under <b>Cloud files</b>, then on any PC click <b>Load here</b> or Download.<br>
+            Local upload only fills <i>this</i> browser until you also push to Cloud files.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Zscaler / security</h3>
+          <p class="small muted">
+            • HTTPS only (GitHub Pages + Let's Encrypt).<br>
+            • Only <b>publishable</b> key in browser — never secret key.<br>
+            • Charts are pure HTML/CSS (no extra chart CDN) to reduce block risk.<br>
+            • Ask IT allowlist: <code>*.github.io</code>, <code>*.supabase.co</code>, <code>cdn.jsdelivr.net</code>, and if used <code>*.podu.dev</code>.<br>
+            • Prefer short custom domain (e.g. <code>bancadesk.podu.dev</code>) — some proxies treat random github.io paths more strictly.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Free domain: bancadesk.podu.dev</h3>
+          <p class="small muted">
+            1. Publish this site on GitHub Pages first.<br>
+            2. Open <a href="https://www.podu.dev" target="_blank" rel="noopener">podu.dev</a> → claim <b>bancadesk</b> (or another free name).<br>
+            3. Sign in with GitHub → point name at your Pages site.<br>
+            4. GitHub repo → Settings → Pages → Custom domain → enter <code>bancadesk.podu.dev</code> → Save → wait for HTTPS.<br>
+            5. Use only that URL on Zscaler PCs if github.io is blocked.
+          </p>
         </div>
       </section>
     </div>
@@ -959,6 +1215,9 @@ async function handleFiles(files) {
   updateHomeKpis();
   renderDashboard();
   if (type === 'nca') renderNcaBoard();
+  try { renderHoldings(); } catch(e) {}
+  try { renderGrowth(); } catch(e) {}
+  try { renderIncentives(); } catch(e) {}
   toast('Data loaded');
 }
 
@@ -1113,12 +1372,21 @@ function switchView(name) {
   });
   const titles = {
     home: 'Home', signals: 'Live Signals', dashboard: 'Dashboard', nca: 'NCA Board',
-    upload: 'Upload data', calls: 'Call log', settings: 'Settings'
+    files: 'Cloud files', holdings: 'Holdings', growth: 'Growth', incentives: 'Incentives',
+    mtf: 'MTF', analysis: 'Analysis', reports: 'Reports',
+    upload: 'Local upload', calls: 'Call log', settings: 'Settings'
   };
   document.getElementById('viewTitle').textContent = titles[name] || name;
   if (name === 'dashboard') renderDashboard();
   if (name === 'signals') renderSignals();
   if (name === 'nca') renderNcaBoard();
+  if (name === 'files') refreshCloudFiles();
+  if (name === 'holdings') renderHoldings();
+  if (name === 'growth') renderGrowth();
+  if (name === 'incentives') renderIncentives();
+  if (name === 'mtf') renderMtf();
+  if (name === 'analysis') renderAnalysis();
+  if (name === 'reports') renderReports();
   if (name === 'settings') {
     const cfg = getConfig();
     document.getElementById('cfgUrl').value = cfg.url;
@@ -1157,9 +1425,23 @@ document.getElementById('loginBtn').onclick = () => {
   const err = document.getElementById('loginErr');
   if (!name) { err.textContent = 'Enter your name'; return; }
   const savedPin = getConfig().pin;
-  if (savedPin && pin !== savedPin) { err.textContent = 'Wrong PIN'; return; }
+  if (savedPin && pin !== savedPin) {
+    err.textContent = 'Wrong PIN. Use “Forgot / reset PIN” below if you lost it.';
+    return;
+  }
   err.textContent = '';
   enterApp({ name, role });
+};
+
+document.getElementById('resetPinBtn').onclick = () => {
+  const err = document.getElementById('loginErr');
+  const hint = document.getElementById('pinHint');
+  if (!confirm('Clear the desk PIN on THIS browser only? (Supabase keys stay saved)')) return;
+  LS.set('bd_pin', '');
+  document.getElementById('loginPin').value = '';
+  err.textContent = '';
+  if (hint) hint.textContent = 'PIN cleared on this device. You can enter without PIN, then set a new one in Settings.';
+  toast('PIN reset on this browser');
 };
 
 document.getElementById('logoutBtn').onclick = logout;
@@ -1215,6 +1497,696 @@ dz.ondrop = (e) => {
   if (e.dataTransfer.files?.length) handleFiles(e.dataTransfer.files);
 };
 fi.onchange = () => { if (fi.files?.length) handleFiles(fi.files); };
+
+
+/* ---------- Cloud files (Supabase Storage) ---------- */
+async function refreshCloudFiles() {
+  const body = document.getElementById('cloudFilesBody');
+  const sb = STATE.supabase || initSupabase();
+  if (!sb) {
+    if (body) body.innerHTML = '<tr><td colspan="7" class="muted">Connect Supabase in Settings first.</td></tr>';
+    return;
+  }
+  try {
+    const { data, error } = await sb.from('desk_files').select('*').order('created_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    STATE.deskFiles = data || [];
+    if (!data || !data.length) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">No cloud files yet. Upload from any PC.</td></tr>';
+      return;
+    }
+    body.innerHTML = data.map(f => {
+      const when = f.created_at ? new Date(f.created_at).toLocaleString('en-IN') : '';
+      const kb = Math.round((f.size_bytes || 0) / 1024);
+      return `<tr>
+        <td class="small">${esc(when)}</td>
+        <td>${esc(f.name)}</td>
+        <td><span class="pill">${esc(f.category)}</span></td>
+        <td class="num">${kb} KB</td>
+        <td class="small">${esc(f.uploaded_by || '')}</td>
+        <td class="small">${esc(f.note || '')}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn-mini cloud-dl" data-path="${esc(f.storage_path)}" data-name="${esc(f.name)}">Download</button>
+          <button type="button" class="btn-mini cloud-load" data-path="${esc(f.storage_path)}" data-cat="${esc(f.category)}" data-name="${esc(f.name)}">Load here</button>
+        </td>
+      </tr>`;
+    }).join('');
+  } catch (e) {
+    console.warn(e);
+    body.innerHTML = '<tr><td colspan="7" class="muted">Could not list files. Re-run sql/schema.sql (desk_files + storage).</td></tr>';
+  }
+}
+
+async function cloudUploadFiles(fileList) {
+  const sb = STATE.supabase || initSupabase();
+  const status = document.getElementById('cloudUploadStatus');
+  if (!sb) { toast('Connect Supabase first'); return; }
+  const cat = document.getElementById('fileCategory')?.value || 'other';
+  const note = document.getElementById('fileNote')?.value || '';
+  const who = STATE.user?.name || '';
+  for (const file of fileList) {
+    status.textContent = 'Uploading ' + file.name + '…';
+    const path = cat + '/' + Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const { error: upErr } = await sb.storage.from('desk-files').upload(path, file, { upsert: false });
+    if (upErr) {
+      status.textContent = 'Upload failed: ' + upErr.message;
+      toast('Upload failed');
+      return;
+    }
+    const { error: metaErr } = await sb.from('desk_files').insert({
+      name: file.name,
+      category: cat,
+      size_bytes: file.size,
+      storage_path: path,
+      uploaded_by: who,
+      note
+    });
+    if (metaErr) {
+      status.textContent = 'File stored but metadata failed: ' + metaErr.message;
+    }
+  }
+  status.textContent = 'Uploaded. Available on any PC from Cloud files.';
+  toast('Cloud upload done');
+  refreshCloudFiles();
+}
+
+async function cloudDownload(path, name) {
+  const sb = STATE.supabase || initSupabase();
+  if (!sb) return;
+  const { data, error } = await sb.storage.from('desk-files').download(path);
+  if (error) { toast('Download failed: ' + error.message); return; }
+  const url = URL.createObjectURL(data);
+  const a = document.createElement('a');
+  a.href = url; a.download = name || 'file'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Download started');
+}
+
+async function cloudLoadIntoBrowser(path, category, name) {
+  const sb = STATE.supabase || initSupabase();
+  if (!sb) return;
+  const status = document.getElementById('cloudUploadStatus');
+  if (status) status.textContent = 'Downloading ' + name + ' into this browser…';
+  const { data, error } = await sb.storage.from('desk-files').download(path);
+  if (error) { toast(error.message); return; }
+  const buf = await data.arrayBuffer();
+  try {
+    const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+    const type = category === 'holdings' ? 'holdings' : category === 'nca' ? 'nca' : category === 'mapping' ? 'mapping' : 'daily';
+    if (type === 'daily') { STATE.daily = STATE.daily.concat(rows); LS.set('bd_daily', STATE.daily); }
+    else if (type === 'holdings') { STATE.holdings = STATE.holdings.concat(rows); LS.set('bd_holdings', STATE.holdings); }
+    else if (type === 'nca') { STATE.nca = STATE.nca.concat(rows); LS.set('bd_nca', STATE.nca); }
+    else { STATE.mapping = STATE.mapping.concat(rows); LS.set('bd_mapping', STATE.mapping); }
+    updateHomeKpis(); renderDashboard();
+    try { renderNcaBoard(); } catch(e) {}
+    try { renderHoldings(); } catch(e) {}
+    try { renderGrowth(); } catch(e) {}
+    try { renderIncentives(); } catch(e) {}
+    toast('Loaded ' + rows.length + ' rows into this PC');
+    if (status) status.textContent = 'Loaded ' + rows.length + ' rows from cloud into this browser.';
+  } catch (e) {
+    toast('Could not parse file: ' + e.message);
+  }
+}
+
+document.getElementById('cloudUploadBtn')?.addEventListener('click', () => {
+  document.getElementById('cloudFileInput').click();
+});
+document.getElementById('cloudFileInput')?.addEventListener('change', (e) => {
+  if (e.target.files?.length) cloudUploadFiles(e.target.files);
+  e.target.value = '';
+});
+document.addEventListener('click', (e) => {
+  const dl = e.target.closest && e.target.closest('.cloud-dl');
+  if (dl) cloudDownload(dl.getAttribute('data-path'), dl.getAttribute('data-name'));
+  const ld = e.target.closest && e.target.closest('.cloud-load');
+  if (ld) cloudLoadIntoBrowser(ld.getAttribute('data-path'), ld.getAttribute('data-cat'), ld.getAttribute('data-name'));
+});
+
+
+/* Default incentive slabs (₹ MTD brokerage) — edit to match your firm */
+const DEFAULT_SLABS = [
+  { name: 'Slab 0', min: 0, rateLabel: 'Base' },
+  { name: 'Slab 1', min: 50000, rateLabel: 'Tier 1' },
+  { name: 'Slab 2', min: 100000, rateLabel: 'Tier 2' },
+  { name: 'Slab 3', min: 200000, rateLabel: 'Tier 3' },
+  { name: 'Slab 4', min: 350000, rateLabel: 'Tier 4' },
+  { name: 'Slab 5', min: 500000, rateLabel: 'Top' }
+];
+
+function getSlabs() {
+  const custom = LS.get('bd_slabs', null);
+  return (custom && custom.length) ? custom : DEFAULT_SLABS;
+}
+
+function slabForAmount(amt) {
+  const slabs = getSlabs();
+  let cur = slabs[0], next = slabs[1] || null;
+  for (let i = 0; i < slabs.length; i++) {
+    if (amt >= slabs[i].min) {
+      cur = slabs[i];
+      next = slabs[i + 1] || null;
+    }
+  }
+  const gap = next ? Math.max(0, next.min - amt) : 0;
+  const pct = next ? Math.min(100, (amt - cur.min) / Math.max(1, next.min - cur.min) * 100) : 100;
+  return { cur, next, gap, pct };
+}
+
+function holdingFields(r) {
+  const cid = String(r.ClientID ?? r.ClientId ?? r['Client ID'] ?? r.client_id ?? '').trim();
+  const scrip = String(r.Scrip ?? r.Symbol ?? r.ISIN ?? r.Name ?? r.Security ?? '').trim();
+  const qty = Number(r.Qty ?? r.Quantity ?? r.qty ?? r.QtyFree ?? 0) || 0;
+  const val = Number(r.Value ?? r.MarketValue ?? r.value ?? r.Amount ?? r['Market Value'] ?? 0) || 0;
+  const name = String(r.ClientName ?? r['Client Name'] ?? r.Name ?? '').trim();
+  return { cid, scrip, qty, val, name };
+}
+
+function clientBrkgMap() {
+  const map = {};
+  (STATE.daily || []).forEach(r => {
+    const cid = String(r.ClientID ?? r.ClientId ?? r['Client ID'] ?? '').trim().toLowerCase();
+    if (!cid) return;
+    if (!map[cid]) map[cid] = { brkg: 0, n: 0, last: '', dealer: '' };
+    map[cid].brkg += Number(r.TotalBrkg ?? r['Total Brkg'] ?? r.Brokerage ?? 0) || 0;
+    map[cid].n += 1;
+    const d = String(r.dtform ?? r.Date ?? r.TradeDate ?? '').slice(0, 10);
+    if (d >= map[cid].last) map[cid].last = d;
+    map[cid].dealer = String(r['Mapped Dealer'] ?? r.Dealer ?? map[cid].dealer ?? '');
+  });
+  return map;
+}
+
+function holdingsByClient() {
+  const by = {};
+  (STATE.holdings || []).forEach(r => {
+    const f = holdingFields(r);
+    if (!f.cid) return;
+    const k = f.cid.toLowerCase();
+    if (!by[k]) by[k] = { cid: f.cid, name: f.name, val: 0, scrips: 0, qty: 0 };
+    by[k].val += f.val;
+    by[k].scrips += 1;
+    by[k].qty += f.qty;
+    if (f.name && !by[k].name) by[k].name = f.name;
+  });
+  return Object.values(by);
+}
+
+function renderHoldings() {
+  const rows = STATE.holdings || [];
+  const clients = holdingsByClient();
+  const brkg = clientBrkgMap();
+  const totalVal = clients.reduce((s, c) => s + c.val, 0);
+  const pledge = clients
+    .map(c => {
+      const b = brkg[c.cid.toLowerCase()] || { brkg: 0, n: 0 };
+      return { ...c, misBrkg: b.brkg, misN: b.n, score: c.val - b.brkg * 50 };
+    })
+    .filter(c => c.val >= 100000 && c.misBrkg < 5000)
+    .sort((a, b) => b.val - a.val);
+
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('holdRows', rows.length.toLocaleString('en-IN'));
+  set('holdVal', fmtINR(totalVal));
+  set('holdClients', clients.length.toLocaleString('en-IN'));
+  set('holdPledgeN', pledge.length.toLocaleString('en-IN'));
+
+  const mode = document.getElementById('holdViewMode')?.value || 'clients';
+  const q = (document.getElementById('holdSearch')?.value || '').trim().toLowerCase();
+  const head = document.getElementById('holdingsHead');
+  const body = document.getElementById('holdingsBody');
+  if (!body) return;
+
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="6" class="muted">Load holdings via Local upload or Cloud files → Load here.</td></tr>';
+    return;
+  }
+
+  if (mode === 'pledge') {
+    if (head) head.innerHTML = '<tr><th>Client</th><th>Name</th><th class="num">Holding value</th><th class="num">MIS brkg</th><th>Why</th><th></th></tr>';
+    let list = pledge;
+    if (q) list = list.filter(c => (c.cid + ' ' + c.name).toLowerCase().includes(q));
+    body.innerHTML = list.slice(0, 150).map(c => `<tr>
+      <td>${esc(c.cid)}</td><td>${esc(c.name)}</td>
+      <td class="num">${fmtINR(c.val)}</td><td class="num">${fmtINR(c.misBrkg)}</td>
+      <td class="small">High holding · low brokerage</td>
+      <td><button type="button" class="btn-mini nca-log" data-cid="${esc(c.cid)}" data-name="${esc(c.name)}">Log call</button></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">No pledge-style opportunities (need holdings ≥ ₹1L and low MIS brkg).</td></tr>';
+    return;
+  }
+
+  if (mode === 'rows') {
+    if (head) head.innerHTML = '<tr><th>Client</th><th>Scrip</th><th class="num">Qty</th><th class="num">Value</th><th></th><th></th></tr>';
+    let list = rows.map(holdingFields).filter(f => f.cid);
+    if (q) list = list.filter(f => (f.cid + ' ' + f.scrip + ' ' + f.name).toLowerCase().includes(q));
+    body.innerHTML = list.slice(0, 250).map(f => `<tr>
+      <td>${esc(f.cid)}</td><td>${esc(f.scrip)}</td>
+      <td class="num">${f.qty}</td><td class="num">${fmtINR(f.val)}</td><td></td><td></td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">No rows.</td></tr>';
+    return;
+  }
+
+  // by client
+  if (head) head.innerHTML = '<tr><th>Client</th><th>Name</th><th class="num">Value</th><th class="num">Scrips</th><th class="num">MIS brkg</th><th></th></tr>';
+  let list = clients.map(c => {
+    const b = brkg[c.cid.toLowerCase()] || { brkg: 0 };
+    return { ...c, misBrkg: b.brkg };
+  }).sort((a, b) => b.val - a.val);
+  if (q) list = list.filter(c => (c.cid + ' ' + c.name).toLowerCase().includes(q));
+  body.innerHTML = list.slice(0, 200).map(c => `<tr>
+    <td>${esc(c.cid)}</td><td>${esc(c.name)}</td>
+    <td class="num">${fmtINR(c.val)}</td><td class="num">${c.scrips}</td>
+    <td class="num">${fmtINR(c.misBrkg)}</td>
+    <td><button type="button" class="btn-mini nca-log" data-cid="${esc(c.cid)}" data-name="${esc(c.name)}">Log call</button></td>
+  </tr>`).join('') || '<tr><td colspan="6" class="muted">No clients.</td></tr>';
+}
+
+function clientActivityFromDaily() {
+  const by = {};
+  const today = todayISO();
+  (STATE.daily || []).forEach(r => {
+    const cid = String(r.ClientID ?? r.ClientId ?? r['Client ID'] ?? '').trim();
+    if (!cid) return;
+    const k = cid.toLowerCase();
+    const prod = String(r.Product ?? r.PRODUCT ?? r.Prod ?? r.Segment ?? '').toUpperCase();
+    const brkg = Number(r.TotalBrkg ?? r['Total Brkg'] ?? r.Brokerage ?? 0) || 0;
+    const d = String(r.dtform ?? r.Date ?? r.TradeDate ?? '').slice(0, 10);
+    const dealer = String(r['Mapped Dealer'] ?? r.Dealer ?? '');
+    if (!by[k]) by[k] = { cid, brkg: 0, n: 0, last: '', dealer, fno: 0, fnoN: 0 };
+    by[k].brkg += brkg;
+    by[k].n += 1;
+    if (d >= by[k].last) { by[k].last = d; by[k].dealer = dealer || by[k].dealer; }
+    if (/F&O|FNO|FO|OPT|FUT|DERIV/.test(prod)) {
+      by[k].fno += brkg;
+      by[k].fnoN += 1;
+    }
+  });
+  return Object.values(by);
+}
+
+function daysSince(iso) {
+  if (!iso) return 9999;
+  const t = Date.parse(iso);
+  if (!t) return 9999;
+  return Math.floor((Date.now() - t) / 86400000);
+}
+
+function renderGrowth() {
+  const act = clientActivityFromDaily();
+  const hold = holdingsByClient();
+  const holdMap = {};
+  hold.forEach(h => { holdMap[h.cid.toLowerCase()] = h.val; });
+
+  const quiet = act.filter(c => c.n >= 2 && daysSince(c.last) >= 14)
+    .sort((a, b) => b.brkg - a.brkg);
+  const fno = act.filter(c => c.fnoN > 0)
+    .sort((a, b) => b.fno - a.fno);
+  const sleep = hold
+    .map(h => {
+      const a = act.find(x => x.cid.toLowerCase() === h.cid.toLowerCase()) || { brkg: 0, n: 0, last: '', dealer: '' };
+      return { cid: h.cid, name: h.name, val: h.val, brkg: a.brkg, n: a.n, last: a.last, dealer: a.dealer };
+    })
+    .filter(x => x.val >= 500000 && x.brkg < 3000)
+    .sort((a, b) => b.val - a.val);
+
+  // Top priority: mix quiet high brkg + sleep + recent fno quiet
+  const topMap = new Map();
+  quiet.slice(0, 30).forEach(c => topMap.set(c.cid.toLowerCase(), { ...c, why: 'Quiet ' + daysSince(c.last) + 'd · was active', score: c.brkg }));
+  sleep.slice(0, 20).forEach(c => {
+    const k = c.cid.toLowerCase();
+    const prev = topMap.get(k);
+    const score = (c.val / 100) + c.brkg;
+    if (!prev || score > prev.score) topMap.set(k, { ...c, why: 'Sleeping giant · hold ' + fmtINR(c.val), score });
+  });
+  fno.filter(c => daysSince(c.last) >= 7).slice(0, 20).forEach(c => {
+    const k = c.cid.toLowerCase();
+    const prev = topMap.get(k);
+    const score = c.fno + 1;
+    if (!prev || score > (prev.score || 0)) topMap.set(k, { ...c, brkg: c.fno, why: 'F&O quiet', score });
+  });
+  const top = [...topMap.values()].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
+
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('gQuiet', quiet.length);
+  set('gFno', fno.length);
+  set('gSleep', sleep.length);
+  set('gRevival', top.length);
+
+  const tab = document.getElementById('growthTab')?.value || 'quiet';
+  let list = quiet.map(c => ({ ...c, why: 'Silent ' + daysSince(c.last) + ' days' }));
+  if (tab === 'fno') list = fno.map(c => ({ ...c, brkg: c.fno, n: c.fnoN, why: 'F&O / deriv book' }));
+  if (tab === 'sleep') list = sleep.map(c => ({ ...c, why: 'Hold ' + fmtINR(c.val) + ' · low brkg' }));
+  if (tab === 'top') list = top;
+
+  const body = document.getElementById('growthBody');
+  if (!body) return;
+  if (!(STATE.daily || []).length && tab !== 'sleep') {
+    body.innerHTML = '<tr><td colspan="8" class="muted">Load Daily MIS first.</td></tr>';
+    return;
+  }
+  if (tab === 'sleep' && !(STATE.holdings || []).length) {
+    body.innerHTML = '<tr><td colspan="8" class="muted">Load Holdings for sleeping giants.</td></tr>';
+    return;
+  }
+  body.innerHTML = list.slice(0, 100).map((c, i) => `<tr>
+    <td>${i + 1}</td>
+    <td>${esc(c.cid)}</td>
+    <td>${esc(c.dealer || '')}</td>
+    <td class="num">${fmtINR(c.brkg || 0)}</td>
+    <td class="num">${c.n || 0}</td>
+    <td class="small">${esc(c.last || '—')}</td>
+    <td class="small">${esc(c.why || '')}</td>
+    <td><button type="button" class="btn-mini nca-log" data-cid="${esc(c.cid)}" data-name="">Log call</button></td>
+  </tr>`).join('') || '<tr><td colspan="8" class="muted">No rows in this list.</td></tr>';
+}
+
+function dealerBrkgMap() {
+  const by = {};
+  (STATE.daily || []).forEach(r => {
+    const d = String(r['Mapped Dealer'] ?? r.Dealer ?? '—').trim() || '—';
+    if (!by[d]) by[d] = { brkg: 0, n: 0 };
+    by[d].brkg += Number(r.TotalBrkg ?? r['Total Brkg'] ?? r.Brokerage ?? 0) || 0;
+    by[d].n += 1;
+  });
+  return by;
+}
+
+function renderIncentives() {
+  const by = dealerBrkgMap();
+  const targetInput = Number(document.getElementById('slabTarget')?.value) || LS.get('bd_my_target', 0) || 0;
+  if (document.getElementById('slabTarget') && !document.getElementById('slabTarget').value && targetInput) {
+    document.getElementById('slabTarget').value = targetInput;
+  }
+  const who = (document.getElementById('slabDealer')?.value || '').trim()
+    || (STATE.user?.role === 'admin' ? '' : (STATE.user?.name || ''));
+  if (document.getElementById('slabDealer') && !document.getElementById('slabDealer').value && STATE.user?.role !== 'admin') {
+    document.getElementById('slabDealer').value = STATE.user?.name || '';
+  }
+
+  const myName = who || (STATE.user?.name || '');
+  const myBrkg = (by[myName]?.brkg) || (Object.entries(by).find(([k]) => k.toLowerCase() === myName.toLowerCase())?.[1]?.brkg) || 0;
+  const slab = slabForAmount(myBrkg);
+  const target = Number(document.getElementById('slabTarget')?.value) || 0;
+  if (target) LS.set('bd_my_target', target);
+
+  const card = document.getElementById('slabCard');
+  if (card) {
+    const bar = `<div style="height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:10px 0;">
+      <div style="height:100%;width:${slab.pct.toFixed(1)}%;background:linear-gradient(90deg,var(--gold),#f0d78c);"></div></div>`;
+    card.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;">
+        <div><div class="small muted">MTD brokerage</div><div style="font-size:1.5rem;font-weight:800;color:var(--gold);">${fmtINR(myBrkg)}</div></div>
+        <div><div class="small muted">Current slab</div><div style="font-size:1.2rem;font-weight:700;">${esc(slab.cur.name)} <span class="small muted">(${esc(slab.cur.rateLabel)})</span></div></div>
+        <div><div class="small muted">Next slab</div><div style="font-weight:700;">${slab.next ? esc(slab.next.name) + ' at ' + fmtINR(slab.next.min) : 'Max slab'}</div></div>
+        <div><div class="small muted">Gap to next</div><div style="font-weight:700;color:${slab.gap ? 'var(--red)' : 'var(--green)'};">${slab.next ? fmtINR(slab.gap) : '—'}</div></div>
+        ${target ? `<div><div class="small muted">Target</div><div style="font-weight:700;">${fmtINR(target)} · ${(myBrkg / target * 100).toFixed(0)}%</div></div>` : ''}
+      </div>${bar}
+      <p class="small muted" style="margin:0;">Slabs are configurable defaults (50k / 1L / 2L / 3.5L / 5L). Match your firm circular if different.</p>`;
+  }
+
+  const list = Object.entries(by).map(([name, v]) => {
+    const s = slabForAmount(v.brkg);
+    const tgt = (name === myName || name.toLowerCase() === myName.toLowerCase()) ? target : 0;
+    return { name, brkg: v.brkg, n: v.n, slab: s.cur.name, gap: s.gap, tgtPct: tgt ? (v.brkg / tgt * 100) : null };
+  }).sort((a, b) => b.brkg - a.brkg);
+
+  const body = document.getElementById('incBody');
+  if (body) {
+    body.innerHTML = list.length
+      ? list.map(r => `<tr>
+          <td>${esc(r.name)}</td>
+          <td class="num">${fmtINR(r.brkg)}</td>
+          <td class="num">${r.n}</td>
+          <td>${esc(r.slab)}</td>
+          <td class="num">${r.gap ? fmtINR(r.gap) : '—'}</td>
+          <td class="num">${r.tgtPct != null ? r.tgtPct.toFixed(0) + '%' : '—'}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="6" class="muted">Load Daily MIS first.</td></tr>';
+  }
+
+  // Slab hacker: top clients for this dealer
+  const hackBody = document.getElementById('slabHackBody');
+  if (hackBody) {
+    const mine = {};
+    (STATE.daily || []).forEach(r => {
+      const d = String(r['Mapped Dealer'] ?? r.Dealer ?? '').trim();
+      if (myName && d.toLowerCase() !== myName.toLowerCase() && STATE.user?.role !== 'admin') return;
+      if (myName && STATE.user?.role !== 'admin' && d.toLowerCase() !== myName.toLowerCase()) return;
+      if (myName && d && d.toLowerCase() !== myName.toLowerCase() && !(STATE.user?.role === 'admin' && !who)) {
+        if (who && d.toLowerCase() !== who.toLowerCase()) return;
+      }
+      const cid = String(r.ClientID ?? r.ClientId ?? '').trim();
+      if (!cid) return;
+      if (!mine[cid]) mine[cid] = { cid, brkg: 0, n: 0 };
+      mine[cid].brkg += Number(r.TotalBrkg ?? r['Total Brkg'] ?? 0) || 0;
+      mine[cid].n += 1;
+    });
+    // If admin with no dealer filter, use all top clients
+    if (!Object.keys(mine).length) {
+      (STATE.daily || []).forEach(r => {
+        const cid = String(r.ClientID ?? r.ClientId ?? '').trim();
+        if (!cid) return;
+        if (!mine[cid]) mine[cid] = { cid, brkg: 0, n: 0 };
+        mine[cid].brkg += Number(r.TotalBrkg ?? r['Total Brkg'] ?? 0) || 0;
+        mine[cid].n += 1;
+      });
+    }
+    const topC = Object.values(mine).sort((a, b) => b.brkg - a.brkg).slice(0, 15);
+    hackBody.innerHTML = topC.length
+      ? topC.map((c, i) => `<tr>
+          <td>${i + 1}</td><td>${esc(c.cid)}</td>
+          <td class="num">${fmtINR(c.brkg)}</td><td class="num">${c.n}</td>
+          <td><button type="button" class="btn-mini nca-log" data-cid="${esc(c.cid)}" data-name="">Log call</button></td>
+        </tr>`).join('')
+      : '<tr><td colspan="5" class="muted">No client brokerage for this dealer in loaded MIS.</td></tr>';
+  }
+}
+
+// Live filters for holdings / growth
+document.addEventListener('input', (e) => {
+  if (!e.target) return;
+  if (e.target.id === 'holdSearch') renderHoldings();
+});
+document.addEventListener('change', (e) => {
+  if (!e.target) return;
+  if (e.target.id === 'holdViewMode') renderHoldings();
+  if (e.target.id === 'growthTab') renderGrowth();
+});
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'slabRecalcBtn') renderIncentives();
+});
+
+
+
+
+/* ---------- MTF ---------- */
+function mtfRowsFromDaily() {
+  return (STATE.daily || []).filter(r => {
+    const p = String(r.Product ?? r.PRODUCT ?? r.Prod ?? r.Segment ?? '').toUpperCase();
+    return p.includes('MTF');
+  });
+}
+
+function renderMtf() {
+  const rows = mtfRowsFromDaily();
+  const by = {};
+  let vol = 0, brkg = 0;
+  rows.forEach(r => {
+    const cid = String(r.ClientID ?? r.ClientId ?? '').trim() || '—';
+    const dealer = String(r['Mapped Dealer'] ?? r.Dealer ?? '—');
+    const v = Number(r.TotalVolume ?? r['Total Volume'] ?? r.Volume ?? 0) || 0;
+    const b = Number(r.TotalBrkg ?? r['Total Brkg'] ?? r.Brokerage ?? 0) || 0;
+    vol += v; brkg += b;
+    if (!by[cid]) by[cid] = { cid, dealer, vol: 0, brkg: 0, n: 0 };
+    by[cid].vol += v; by[cid].brkg += b; by[cid].n += 1;
+  });
+  const list = Object.values(by).sort((a, b) => b.brkg - a.brkg);
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('mtfVol', fmtINR(vol));
+  set('mtfBrkg', fmtINR(brkg));
+  set('mtfClients', list.length);
+  set('mtfRows', rows.length);
+  const body = document.getElementById('mtfBody');
+  if (body) {
+    body.innerHTML = list.length
+      ? list.slice(0, 200).map(r => `<tr>
+          <td>${esc(r.cid)}</td><td>${esc(r.dealer)}</td>
+          <td class="num">${fmtINR(r.vol)}</td><td class="num">${fmtINR(r.brkg)}</td>
+          <td class="num">${r.n}</td>
+          <td><button type="button" class="btn-mini nca-log" data-cid="${esc(r.cid)}" data-name="">Log call</button></td>
+        </tr>`).join('')
+      : '<tr><td colspan="6" class="muted">No Product=MTF rows in loaded Daily MIS.</td></tr>';
+  }
+  // under-leveraged
+  const mtfBrkgMap = {};
+  list.forEach(r => { mtfBrkgMap[r.cid.toLowerCase()] = r.brkg; });
+  const allBrkg = clientBrkgMap();
+  const hold = holdingsByClient();
+  const gap = hold.map(h => {
+    const m = mtfBrkgMap[h.cid.toLowerCase()] || 0;
+    const a = allBrkg[h.cid.toLowerCase()]?.brkg || 0;
+    return { cid: h.cid, val: h.val, mtf: m, all: a };
+  }).filter(x => x.val >= 200000 && x.mtf < 2000).sort((a, b) => b.val - a.val);
+  const gb = document.getElementById('mtfGapBody');
+  if (gb) {
+    gb.innerHTML = gap.length
+      ? gap.slice(0, 80).map(r => `<tr>
+          <td>${esc(r.cid)}</td>
+          <td class="num">${fmtINR(r.val)}</td>
+          <td class="num">${fmtINR(r.mtf)}</td>
+          <td class="num">${fmtINR(r.all)}</td>
+          <td><button type="button" class="btn-mini nca-log" data-cid="${esc(r.cid)}" data-name="">Log call</button></td>
+        </tr>`).join('')
+      : '<tr><td colspan="5" class="muted">Load Holdings + MIS with MTF product to see gaps.</td></tr>';
+  }
+}
+
+/* ---------- Analysis charts (CSS bars — no external chart CDN) ---------- */
+function barChart(el, items, valueFn, labelFn) {
+  if (!el) return;
+  if (!items.length) { el.innerHTML = '<p class="muted small">No data.</p>'; return; }
+  const max = Math.max(...items.map(valueFn), 1);
+  el.innerHTML = items.map(it => {
+    const v = valueFn(it);
+    const pct = Math.max(2, v / max * 100);
+    return `<div class="bar-row">
+      <div class="bar-label" title="${esc(labelFn(it))}">${esc(labelFn(it))}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="bar-val">${fmtINR(v)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderAnalysis() {
+  const s = summarizeDaily();
+  const grid = document.getElementById('analysisKpis');
+  if (grid) {
+    grid.innerHTML = `
+      <div class="kpi"><div class="label">Brokerage</div><div class="value">${fmtINR(s.rev)}</div></div>
+      <div class="kpi"><div class="label">Volume</div><div class="value">${fmtINR(s.vol)}</div></div>
+      <div class="kpi"><div class="label">Trades</div><div class="value">${s.trades.toLocaleString('en-IN')}</div></div>
+      <div class="kpi"><div class="label">Clients</div><div class="value">${s.clients}</div></div>`;
+  }
+  const dealers = Object.entries(dealerBrkgMap()).map(([name, v]) => ({ name, brkg: v.brkg }))
+    .sort((a, b) => b.brkg - a.brkg).slice(0, 12);
+  barChart(document.getElementById('chartDealer'), dealers, x => x.brkg, x => x.name);
+
+  // trend by date
+  const byDate = {};
+  (STATE.daily || []).forEach(r => {
+    const d = String(r.dtform ?? r.Date ?? r.TradeDate ?? '').slice(0, 10);
+    if (!d || d.length < 8) return;
+    byDate[d] = (byDate[d] || 0) + (Number(r.TotalBrkg ?? r['Total Brkg'] ?? 0) || 0);
+  });
+  const dates = Object.keys(byDate).sort().slice(-30).map(d => ({ d, brkg: byDate[d] }));
+  barChart(document.getElementById('chartTrend'), dates, x => x.brkg, x => x.d);
+
+  // product mix
+  const byProd = {};
+  (STATE.daily || []).forEach(r => {
+    let p = String(r.Product ?? r.PRODUCT ?? r.Prod ?? r.Segment ?? 'OTHER').trim() || 'OTHER';
+    if (p.length > 18) p = p.slice(0, 18);
+    byProd[p] = (byProd[p] || 0) + (Number(r.TotalBrkg ?? r['Total Brkg'] ?? 0) || 0);
+  });
+  const prods = Object.entries(byProd).map(([name, brkg]) => ({ name, brkg })).sort((a, b) => b.brkg - a.brkg).slice(0, 10);
+  barChart(document.getElementById('chartProduct'), prods, x => x.brkg, x => x.name);
+
+  // branches
+  const byBr = {};
+  (STATE.daily || []).forEach(r => {
+    const b = String(r.Br ?? r.Branch ?? r.BRANCHID ?? r.BranchId ?? '—');
+    if (!byBr[b]) byBr[b] = { brkg: 0, vol: 0, n: 0 };
+    byBr[b].brkg += Number(r.TotalBrkg ?? r['Total Brkg'] ?? 0) || 0;
+    byBr[b].vol += Number(r.TotalVolume ?? r['Total Volume'] ?? 0) || 0;
+    byBr[b].n += 1;
+  });
+  const branches = Object.entries(byBr).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.brkg - a.brkg).slice(0, 25);
+  const bb = document.getElementById('branchBody');
+  if (bb) {
+    bb.innerHTML = branches.length
+      ? branches.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${fmtINR(r.brkg)}</td><td class="num">${fmtINR(r.vol)}</td><td class="num">${r.n}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="muted">No branch field in MIS.</td></tr>';
+  }
+}
+
+/* ---------- Reports ---------- */
+function downloadCsv(filename, rows) {
+  if (!rows.length) { toast('Nothing to export'); return; }
+  const headers = Object.keys(rows[0]);
+  const lines = [headers.join(',')].concat(rows.map(r =>
+    headers.map(h => {
+      let v = r[h] == null ? '' : String(r[h]);
+      if (/[",\n]/.test(v)) v = '"' + v.replace(/"/g, '""') + '"';
+      return v;
+    }).join(',')
+  ));
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+  const st = document.getElementById('repStatus');
+  if (st) st.textContent = 'Downloaded ' + filename;
+  toast('Downloaded ' + filename);
+}
+
+function renderReports() {
+  const body = document.getElementById('slabRefBody');
+  if (body) {
+    body.innerHTML = getSlabs().map(s =>
+      `<tr><td>${esc(s.name)}</td><td class="num">${fmtINR(s.min)}</td><td>${esc(s.rateLabel)}</td></tr>`
+    ).join('');
+  }
+}
+
+document.getElementById('repMisBtn')?.addEventListener('click', () => {
+  const map = clientBrkgMap();
+  const rows = Object.entries(map).map(([k, v]) => ({
+    client_id: k, dealer: v.dealer, brokerage: Math.round(v.brkg), trades: v.n, last_trade: v.last
+  })).sort((a, b) => b.brokerage - a.brokerage);
+  downloadCsv('mis_by_client.csv', rows);
+});
+document.getElementById('repDealerBtn')?.addEventListener('click', () => {
+  const rows = Object.entries(dealerBrkgMap()).map(([dealer, v]) => {
+    const s = slabForAmount(v.brkg);
+    return { dealer, brokerage: Math.round(v.brkg), trades: v.n, slab: s.cur.name, gap_to_next: Math.round(s.gap) };
+  }).sort((a, b) => b.brokerage - a.brokerage);
+  downloadCsv('dealer_leaderboard.csv', rows);
+});
+document.getElementById('repMtfBtn')?.addEventListener('click', () => {
+  const by = {};
+  mtfRowsFromDaily().forEach(r => {
+    const cid = String(r.ClientID ?? r.ClientId ?? '').trim();
+    if (!by[cid]) by[cid] = { client_id: cid, volume: 0, brokerage: 0, trades: 0 };
+    by[cid].volume += Number(r.TotalVolume ?? r['Total Volume'] ?? 0) || 0;
+    by[cid].brokerage += Number(r.TotalBrkg ?? r['Total Brkg'] ?? 0) || 0;
+    by[cid].trades += 1;
+  });
+  downloadCsv('mtf_clients.csv', Object.values(by));
+});
+document.getElementById('repPledgeBtn')?.addEventListener('click', () => {
+  const brkg = clientBrkgMap();
+  const rows = holdingsByClient().map(c => {
+    const b = brkg[c.cid.toLowerCase()] || { brkg: 0 };
+    return { client_id: c.cid, holding_value: Math.round(c.val), mis_brokerage: Math.round(b.brkg), scrips: c.scrips };
+  }).filter(r => r.holding_value >= 100000 && r.mis_brokerage < 5000)
+    .sort((a, b) => b.holding_value - a.holding_value);
+  downloadCsv('pledge_opportunities.csv', rows);
+});
+document.getElementById('repGrowthBtn')?.addEventListener('click', () => {
+  const act = clientActivityFromDaily().filter(c => c.n >= 2 && daysSince(c.last) >= 14)
+    .sort((a, b) => b.brkg - a.brkg)
+    .map(c => ({ client_id: c.cid, dealer: c.dealer, brokerage: Math.round(c.brkg), trades: c.n, last_trade: c.last, quiet_days: daysSince(c.last) }));
+  downloadCsv('growth_quiet.csv', act);
+});
+document.getElementById('repCallsBtn')?.addEventListener('click', () => {
+  const rows = (STATE.calls || []).map(c => ({
+    date: c.call_date || '', client_id: c.client_id, outcome: c.outcome, by: c.by_user || c.dealer, note: c.note || ''
+  }));
+  downloadCsv('call_log.csv', rows);
+});
+
 
 /* Auto-login if session exists */
 (function boot() {
