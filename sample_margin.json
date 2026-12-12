@@ -1,0 +1,76 @@
+{
+  "as_of": "2026-12-11",
+  "source": "NSE_Cash_margin_sample",
+  "rows": [
+    {
+      "symbol": "RELIANCE",
+      "isin": "INE002A01018",
+      "collateral_pct": 15,
+      "mtf_pct": 30,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "TCS",
+      "isin": "INE467B01029",
+      "collateral_pct": 15,
+      "mtf_pct": 30,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "HDFCBANK",
+      "isin": "INE040A01034",
+      "collateral_pct": 15,
+      "mtf_pct": 27,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "INFY",
+      "isin": "INE009A01021",
+      "collateral_pct": 15,
+      "mtf_pct": 30,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "ICICIBANK",
+      "isin": "INE090A01021",
+      "collateral_pct": 15,
+      "mtf_pct": 27,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "SBIN",
+      "isin": "INE062A01020",
+      "collateral_pct": 15,
+      "mtf_pct": 28,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "BHARTIARTL",
+      "isin": "INE397D01024",
+      "collateral_pct": 15,
+      "mtf_pct": 27,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "ITC",
+      "isin": "INE154A01025",
+      "collateral_pct": 15,
+      "mtf_pct": 27,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "LT",
+      "isin": "INE018A01030",
+      "collateral_pct": 15,
+      "mtf_pct": 29,
+      "nrml_pct": 25
+    },
+    {
+      "symbol": "AXISBANK",
+      "isin": "INE238A01034",
+      "collateral_pct": 15,
+      "mtf_pct": 28,
+      "nrml_pct": 25
+    }
+  ]
+}

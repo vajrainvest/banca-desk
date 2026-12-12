@@ -1,28 +1,35 @@
-# Banca Desk Online
+# Banca Desk Online (GitHub Pages + Supabase)
 
-Free host: GitHub Pages · Backend: Supabase · Optional domain: podu.dev
+Works multi-PC. No OneDrive. No Signals. No offline mode.
 
-## Deploy
-1. Upload `index.html` to public GitHub repo `banca-desk`
-2. Settings → Pages → branch main / root
-3. Run `sql/schema.sql` in Supabase SQL Editor
-4. Site Settings → paste Project URL + **publishable** key only
+## 1. Supabase (once)
+1. SQL Editor → run full `sql/schema.sql`
+2. Copy Project URL + **publishable** key
 
-## Free URL: bancadesk.podu.dev
-1. Get Pages working at `https://USER.github.io/banca-desk/`
-2. Go to https://www.podu.dev → claim `bancadesk` (GitHub login)
-3. GitHub → repo Settings → Pages → Custom domain: `bancadesk.podu.dev`
-4. Wait for DNS + HTTPS (can take up to ~1 hour)
+## 2. GitHub Pages
+1. Upload `index.html` to public repo root
+2. Settings → Pages → main branch / root
+3. Open `https://USER.github.io/REPO/`
 
-## Zscaler allowlist (ask IT)
-- `*.github.io`
-- `*.supabase.co`
-- `cdn.jsdelivr.net` (SheetJS + supabase-js)
-- `*.podu.dev` (if using podu)
-- Prefer the podu URL on corporate network
+## 3. First login (setup)
+1. Open site → first-time setup form
+2. Admin ID + password + recovery code (save recovery offline)
+3. Paste Supabase URL + publishable key
+4. Create admin & enter
 
-## Tabs
-Home · Signals · Dashboard · NCA · Cloud files · Holdings · Growth · Incentives (slabs) · MTF · Analysis · Reports · Local upload · Calls · Settings
+## 4. Multi-PC
+1. Admin PC: Cloud files → upload **DailyMIS.xlsx** (category DailyMIS workbook)
+2. Other PC: same site → login → Cloud files → **Load into desk**
+3. Optional: upload margin JSON (sample_margin.json) category margin
 
-## Multi-PC
-Cloud files = upload Excel once → Load here on any PC. Signals/calls are live.
+## 5. Password reset
+Login → Forgot password → Admin ID + recovery code + new password
+
+## 6. Tabs
+Home · Dashboard · Daily MIS · Holdings · MTF · NCA · Growth · Incentives · Analysis · Margin/Pledge · Cloud files · Call log · Reports · Settings
+
+## 7. Real file columns supported
+Daily MIS: dtform, Branch, ClientID, Product, TotalVol, TotalBrkg, Mapping
+Holding: ClientID, Script Name, ISIN, Qty, Total Value
+MTF: ClientID, Avg TF columns, FY Rev
+NCA / NCA Calling sheets

@@ -1,36 +1,880 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Banca Desk | Online</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:#210d3a;color:#25163d}button,input{font:inherit}button{cursor:pointer;border:0;border-radius:8px;padding:10px 14px;background:#43216d;color:white}button:focus-visible,input:focus-visible{outline:3px solid #cda850}#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#260b39,#451677)}.login{width:min(440px,100%);padding:32px;background:#fff;border-radius:20px;box-shadow:0 20px 60px #0004}.login h1{text-align:center;color:#4a167a}.login label{display:block;margin:18px 0 8px}.login input{display:block;width:100%;padding:13px;border:1px solid #b4a8c6;border-radius:9px;margin-top:7px}.login button{width:100%}#shell{display:none;height:100vh;position:relative}#desk{width:100%;height:100%;border:0;background:white}#toolbar{display:none!important;position:absolute;top:10px;right:14px;z-index:5;display:flex;gap:8px;align-items:center;background:#ffffffee;padding:7px;border-radius:10px;box-shadow:0 2px 10px #0002}#toolbar span{font-size:13px}#panel{display:none;position:absolute;z-index:8;top:65px;right:14px;width:min(470px,calc(100% - 28px));max-height:calc(100vh - 80px);overflow:auto;background:#fff;padding:22px;border-radius:16px;box-shadow:0 14px 45px #0005}#panel input{width:100%;margin:12px 0}#files>div{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ddd;padding:9px 0;gap:12px;overflow-wrap:anywhere}#files button{flex-shrink:0}#notice,#status{font-size:13px;white-space:pre-wrap}#notice{color:#ad2222}#status{color:#333}@media(max-width:650px){#toolbar span{display:none}#toolbar{right:5px;top:5px}#toolbar button{padding:8px;font-size:12px}}
-</style></head><body><section id="auth"><div class="login"><h1>Banca Desk</h1><p>Sign in to your online dashboard</p><form id="form"><label>ADID<input id="email" type="text" autocapitalize="characters" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button type="submit">Sign in</button></form><p id="notice" role="alert"></p></div></section><section id="shell"><iframe id="desk" title="Banca Desk dashboard" src="about:blank"></iframe><div id="toolbar"><span id="who"></span><button id="manage" type="button">Files</button><button id="signout" type="button">Sign out</button></div><aside id="panel"><h2>Files</h2><input id="upload" type="file" multiple accept=".xlsx,.xls,.csv,.json,.pdf"><button id="publish" type="button">Upload &amp; publish</button> <button id="refresh" type="button">Refresh</button><p id="status" role="status"></p><div id="files"></div></aside></section><script>
-(()=>{'use strict';const $=id=>document.getElementById(id);let sb,member,loaded=false,syncing=false;const bucket='banca-private';const status=t=>$('status').textContent=t;try{const c=window.BANCA_CONFIG;if(!c?.supabaseUrl||!c?.publishableKey)throw Error('Supabase configuration missing.');sb=window.supabase.createClient(c.supabaseUrl,c.publishableKey)}catch(e){$('notice').textContent=e.message;return}
-async function start(){const {data:{user},error:authError}=await sb.auth.getUser();if(authError||!user){$('auth').style.display='flex';$('shell').style.display='none';return}const {data,error}=await sb.from('desk_members').select('adid,display_name,role').eq('user_id',user.id).single();if(error||!data){await sb.auth.signOut();$('notice').textContent='Account not approved. Contact your administrator.';return}if(data.role!=='admin'){$('notice').textContent='Dealer access is not enabled until dealer-specific data isolation is configured.';await sb.auth.signOut();return}member=data;$('auth').style.display='none';$('shell').style.display='block';$('who').textContent=data.display_name+' · Admin';$('desk').src='Dashboard.html';}
-$('form').addEventListener('submit',async e=>{e.preventDefault();$('notice').textContent='Signing in...';let error=null;try{const cfg=window.BANCA_CONFIG;const response=await fetch(cfg.supabaseUrl+'/functions/v1/adid-login',{method:'POST',headers:{'Content-Type':'application/json','apikey':cfg.publishableKey},body:JSON.stringify({adid:$('email').value.trim().toUpperCase(),password:$('password').value})});const result=await response.json();if(!response.ok||!result.access_token||!result.refresh_token)throw Error(result.error||'Invalid ADID or password');const r=await sb.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});if(r.error)throw r.error;}catch(ex){error=ex}$('notice').textContent=error?'Unable to sign in. Check ADID/password or contact administrator.':'';if(!error)await start()});$('signout').onclick=async()=>{await sb.auth.signOut();location.reload()};$('manage').onclick=()=>{$('panel').style.display=$('panel').style.display==='block'?'none':'block';if($('panel').style.display==='block')refresh()};
-$('desk').addEventListener('load',()=>{if(!member||loaded)return;const w=$('desk').contentWindow;try{w.eval('CURRENT_USER = '+JSON.stringify({adid:member.adid,name:member.display_name,role:'admin'})+'; folderChecklistWasDone = function(){return true}; enterApp();');loaded=true;const d=w.document;for(const id of ['topbarSyncBtn','topbarSyncInput','adminChangeFolderBtn','profileDealerFolderBtn','profileDashFolderBtn','profileOtherFolderBtn']){const el=d.getElementById(id);if(el)el.style.display='none'}const dropdown=d.getElementById('profileDropdown');if(dropdown&&!d.getElementById('onlineFilesBtn')){const b=d.createElement('button');b.id='onlineFilesBtn';b.type='button';b.className='dropdown-item';b.textContent='☁ Files & uploads';b.style.cssText='display:block;width:100%;text-align:left;cursor:pointer;padding:12px;border:0;background:transparent;color:inherit';b.addEventListener('click',e=>{e.stopPropagation();$('panel').style.display=$('panel').style.display==='block'?'none':'block';dropdown.classList.add('hidden');if($('panel').style.display==='block')refresh()});dropdown.insertBefore(b,dropdown.firstChild)}const logout=d.getElementById('logoutBtn');if(logout)logout.onclick=async e=>{e.preventDefault();await sb.auth.signOut();location.reload()};status('Dashboard ready');setTimeout(()=>syncDashboard(),1200);}catch(e){status('Dashboard integration error: '+e.message);console.error(e)}});
-async function syncDashboard(){
- if(syncing||!loaded||!member)return;
- syncing=true;const btn=$('refresh');btn.disabled=true;
- try{
-  status('Loading published files into dashboard...');
-  const {data,error}=await sb.storage.from(bucket).list('',{limit:100});
-  if(error)throw error;
-  const entries=(data||[]).filter(f=>f.id&&/\.(xlsx|xls|csv|json|pdf)$/i.test(f.name));
-  const priority=f=>/DailyMIS\.xlsx$/i.test(f.name)?0:/\.json$/i.test(f.name)?1:/\.pdf$/i.test(f.name)?2:3;
-  entries.sort((a,b)=>priority(a)-priority(b));
-  const files=[];
-  for(const entry of entries){
-   status('Downloading '+entry.name+'...');
-   const {data:blob,error:err}=await sb.storage.from(bucket).download(entry.name);
-   if(err)throw err;
-   files.push(new File([blob],entry.name,{type:blob.type||'application/octet-stream'}));
-  }
-  if(!files.length){status('No published files to synchronize.');return}
-  const w=$('desk').contentWindow;
-  if(typeof w.handleFilesSequentially!=='function')throw Error('Dashboard import function is unavailable.');
-  status('Importing '+files.length+' published files into dashboard...');
-  await w.handleFilesSequentially(files);
-  status('Imported '+files.length+' files into this dashboard.');
- }catch(e){status('Sync failed: '+(e.message||String(e)));console.error(e)}
- finally{syncing=false;btn.disabled=false}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Banca Desk Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#0f0a1a;--p:#1a1228;--p2:#241833;--bd:#3d2a55;--t:#f3eef8;--m:#a894c0;--g:#d4a84b;--gn:#2ecc71;--rd:#e74c3c;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--t);min-height:100vh;line-height:1.45}
+.hidden{display:none!important}
+button,input,select,textarea{font:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:10px;border:1px solid transparent;cursor:pointer;font-weight:600}
+.btn-g{background:linear-gradient(135deg,#d4a84b,#b8892e);color:#1a1008}
+.btn-gh{background:transparent;border-color:var(--bd);color:var(--t)}
+.btn-gh:hover{border-color:var(--g);color:var(--g)}
+.btn-mini{padding:4px 10px;font-size:.75rem;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t);cursor:pointer}
+.btn-mini:hover{border-color:var(--g);color:var(--g)}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 20% 20%,#3d1f6b55,transparent 50%),var(--bg)}
+.card{width:100%;max-width:420px;background:var(--p);border:1px solid var(--bd);border-radius:20px;padding:28px;box-shadow:0 16px 48px #0006}
+.card h1{font-size:1.5rem;background:linear-gradient(90deg,var(--g),#f0d78c);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.78rem;color:var(--m);margin-bottom:5px}
+.field input,.field select,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--p2);color:var(--t)}
+.err{color:var(--rd);font-size:.85rem;min-height:1.2em;margin-top:8px}
+.muted{color:var(--m)}.small{font-size:.85rem}
+#app{display:flex;min-height:100vh}
+.side{width:230px;background:var(--p);border-right:1px solid var(--bd);padding:16px 12px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
+.brand{font-weight:800;color:var(--g);padding:8px 10px 14px;font-size:1.1rem}
+.nav{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;color:var(--m);cursor:pointer;border:0;background:0;text-align:left;width:100%;font-weight:500}
+.nav:hover,.nav.on{background:#c9a24b22;color:var(--g)}
+.side-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--bd);font-size:.8rem;color:var(--m)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--bd);background:var(--p);flex-wrap:wrap}
+.top h2{font-size:1.1rem;flex:1}
+.pill{display:inline-flex;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;border:1px solid var(--bd);background:var(--p2)}
+.pill.ok{color:var(--gn);border-color:#2ecc7155}.pill.bad{color:var(--rd)}
+.content{padding:16px 18px 40px;overflow:auto;flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--p);border:1px solid var(--bd);border-radius:var(--r);padding:14px}
+.kpi .l{font-size:.72rem;color:var(--m);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:1.35rem;font-weight:800;color:var(--g);margin-top:4px}
+.kpi .s{font-size:.78rem;color:var(--m);margin-top:2px}
+.panel{background:var(--p);border:1px solid var(--bd);border-radius:var(--r);padding:16px;margin-bottom:14px}
+.panel h3{font-size:.95rem;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left}
+th{color:var(--m);font-size:.72rem;text-transform:uppercase}
+td.n,th.n{text-align:right}
+.scroll{overflow:auto;max-height:440px}
+.drop{border:2px dashed var(--bd);border-radius:var(--r);padding:24px;text-align:center;color:var(--m);cursor:pointer}
+.drop:hover{border-color:var(--g);color:var(--g)}
+.bar-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:.82rem}
+.bar-l{width:100px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--m)}
+.bar-t{flex:1;height:10px;background:var(--p2);border-radius:99px;overflow:hidden}
+.bar-f{height:100%;background:linear-gradient(90deg,var(--g),#e8c56a)}
+.bar-v{width:80px;text-align:right;font-weight:600}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--p);border:1px solid var(--g);padding:12px 16px;border-radius:12px;z-index:9999}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--m);cursor:pointer;font-size:.8rem}
+.tab.on{border-color:var(--g);color:var(--g)}
+@media(max-width:800px){#app{flex-direction:column}.side{width:100%;flex-direction:row;flex-wrap:wrap}.brand{width:100%}.nav{flex:1;min-width:90px;justify-content:center}}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="card" id="loginCard">
+    <h1>Banca Desk</h1>
+    <p class="muted small" style="margin-bottom:16px">Online MIS · Multi-PC · Admin ID login</p>
+    <div id="loginForm">
+      <div class="field"><label>Admin / Dealer ID</label><input id="adid" autocomplete="username" placeholder="e.g. admin or your ID"></div>
+      <div class="field"><label>Password</label><input id="adpass" type="password" autocomplete="current-password"></div>
+      <button class="btn btn-g" style="width:100%" id="btnLogin">Login</button>
+      <button class="btn btn-gh" style="width:100%;margin-top:8px" id="btnShowReset">Forgot password</button>
+      <p class="err" id="loginErr"></p>
+      <p class="small muted" id="setupHint" style="margin-top:10px"></p>
+    </div>
+    <div id="resetForm" class="hidden">
+      <div class="field"><label>Admin / Dealer ID</label><input id="radid"></div>
+      <div class="field"><label>Recovery code</label><input id="rcode" type="password" placeholder="Set during first setup"></div>
+      <div class="field"><label>New password</label><input id="rnew" type="password"></div>
+      <div class="field"><label>Confirm new password</label><input id="rnew2" type="password"></div>
+      <button class="btn btn-g" style="width:100%" id="btnReset">Reset password</button>
+      <button class="btn btn-gh" style="width:100%;margin-top:8px" id="btnBackLogin">Back to login</button>
+      <p class="err" id="resetErr"></p>
+    </div>
+    <div id="setupForm" class="hidden">
+      <p class="small muted" style="margin-bottom:10px">First-time setup — create primary Admin account (saved to Supabase + this browser).</p>
+      <div class="field"><label>Admin ID</label><input id="sadid" placeholder="admin"></div>
+      <div class="field"><label>Display name</label><input id="sname" placeholder="Team Leader"></div>
+      <div class="field"><label>Password</label><input id="spass" type="password"></div>
+      <div class="field"><label>Recovery code (save offline)</label><input id="scode" type="password" placeholder="Used if you forget password"></div>
+      <div class="field"><label>Supabase Project URL</label><input id="surl" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label>Publishable key</label><input id="skey" placeholder="sb_publishable_…"></div>
+      <button class="btn btn-g" style="width:100%" id="btnSetup">Create admin & enter</button>
+      <p class="err" id="setupErr"></p>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside class="side">
+    <div class="brand">Banca Desk</div>
+    <button class="nav on" data-v="home">Home</button>
+    <button class="nav" data-v="dashboard">Dashboard</button>
+    <button class="nav" data-v="dailymis">Daily MIS</button>
+    <button class="nav" data-v="holdings">Holdings</button>
+    <button class="nav" data-v="mtf">MTF</button>
+    <button class="nav" data-v="nca">NCA</button>
+    <button class="nav" data-v="growth">Growth</button>
+    <button class="nav" data-v="incentives">Incentives</button>
+    <button class="nav" data-v="analysis">Analysis</button>
+    <button class="nav" data-v="pledge">Margin / Pledge</button>
+    <button class="nav" data-v="files">Cloud files</button>
+    <button class="nav" data-v="calls">Call log</button>
+    <button class="nav" data-v="reports">Reports</button>
+    <button class="nav" data-v="settings">Settings</button>
+    <div class="side-foot">
+      <div id="userLbl">—</div>
+      <button class="btn btn-gh" style="width:100%;margin-top:8px;padding:8px" id="btnLogout">Logout</button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <h2 id="title">Home</h2>
+      <span class="pill" id="connPill">Offline</span>
+      <span class="pill" id="dataPill">No data</span>
+    </header>
+    <div class="content">
+      <section id="v-home" class="view">
+        <div class="grid" id="homeKpis"></div>
+        <div class="panel"><h3>Desk briefing</h3><p class="muted small" id="brief">Upload DailyMIS.xlsx via Cloud files (or local), then explore tabs. Data is shared across PCs through Supabase Storage.</p></div>
+        <div class="panel"><h3>Quick actions</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button class="btn btn-g" style="width:auto" onclick="go('files')">Cloud files</button>
+            <button class="btn btn-gh" style="width:auto" onclick="go('dailymis')">Daily MIS</button>
+            <button class="btn btn-gh" style="width:auto" onclick="go('nca')">NCA</button>
+            <button class="btn btn-gh" style="width:auto" onclick="go('incentives')">Incentives</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="v-dashboard" class="view hidden">
+        <div class="grid" id="dashKpis"></div>
+        <div class="panel"><h3>Top clients by brokerage</h3><div class="scroll"><table><thead><tr><th>Client</th><th>Mapping</th><th class="n">Volume</th><th class="n">Brokerage</th><th class="n">Trades</th></tr></thead><tbody id="topCli"></tbody></table></div></div>
+      </section>
+
+      <section id="v-dailymis" class="view hidden">
+        <div class="panel">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center">
+            <h3 style="margin:0;flex:1">Daily MIS</h3>
+            <input id="misQ" placeholder="Search client / branch / product" style="max-width:220px;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+            <select id="misProd" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)"><option value="">All products</option></select>
+          </div>
+          <div class="scroll"><table><thead><tr><th>Date</th><th>Client</th><th>Branch</th><th>Product</th><th class="n">Volume</th><th class="n">Brokerage</th><th>Mapping</th></tr></thead><tbody id="misBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="v-holdings" class="view hidden">
+        <div class="grid" id="holdKpis"></div>
+        <div class="panel">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <input id="holdQ" placeholder="Search client / scrip" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t);max-width:200px">
+            <select id="holdMode" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+              <option value="client">By client</option><option value="row">Raw rows</option><option value="pledge">Pledge ideas</option>
+            </select>
+          </div>
+          <div class="scroll"><table><thead id="holdHead"></thead><tbody id="holdBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="v-mtf" class="view hidden">
+        <div class="grid" id="mtfKpis"></div>
+        <div class="panel"><h3>MTF book (Avg TF columns)</h3><div class="scroll"><table><thead><tr><th>Client</th><th>Name</th><th>Branch</th><th>Status</th><th class="n">Latest Avg TF</th><th class="n">FY Rev</th></tr></thead><tbody id="mtfBody"></tbody></table></div></div>
+        <div class="panel"><h3>MIS Product = MTF</h3><div class="scroll"><table><thead><tr><th>Client</th><th class="n">Volume</th><th class="n">Brokerage</th><th class="n">Trades</th></tr></thead><tbody id="mtfMisBody"></tbody></table></div></div>
+      </section>
+
+      <section id="v-nca" class="view hidden">
+        <div class="grid" id="ncaKpis"></div>
+        <div class="panel">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <input id="ncaQ" placeholder="Search" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+            <select id="ncaSt" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+              <option value="">All status</option><option value="Active">Active</option><option value="Dormant">Dormant</option>
+            </select>
+          </div>
+          <div class="scroll" style="max-height:480px"><table><thead><tr><th>Client</th><th>Name</th><th>City</th><th>Status</th><th>Mapping</th><th>RM</th><th></th></tr></thead><tbody id="ncaBody"></tbody></table></div>
+        </div>
+        <div class="panel"><h3>NCA Calling log (from sheet)</h3><div class="scroll"><table><thead><tr><th>Client</th><th>Dealer</th><th>Date</th><th>Status</th><th>Lead</th><th>Feedback</th></tr></thead><tbody id="ncaCallBody"></tbody></table></div></div>
+      </section>
+
+      <section id="v-growth" class="view hidden">
+        <div class="grid" id="grKpis"></div>
+        <div class="tabs">
+          <button class="tab on" data-gt="quiet">Quiet traders</button>
+          <button class="tab" data-gt="fno">F&amp;O</button>
+          <button class="tab" data-gt="sleep">Sleeping giants</button>
+        </div>
+        <div class="panel"><div class="scroll"><table><thead><tr><th>#</th><th>Client</th><th>Mapping</th><th class="n">Brkg</th><th class="n">Trades</th><th>Last</th><th>Why</th><th></th></tr></thead><tbody id="grBody"></tbody></table></div></div>
+      </section>
+
+      <section id="v-incentives" class="view hidden">
+        <div class="panel" style="border-color:#e8d5a355">
+          <h3>Slab position</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <input id="slabWho" placeholder="Mapping / dealer name" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+            <input id="slabTgt" type="number" placeholder="Monthly target ₹" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t);width:160px">
+            <button class="btn btn-g" style="width:auto" id="slabGo">Recalc</button>
+          </div>
+          <div id="slabCard" class="muted small">Load Daily MIS first.</div>
+        </div>
+        <div class="panel"><h3>Mapping leaderboard</h3><div class="scroll"><table><thead><tr><th>Mapping</th><th class="n">MTD Brkg</th><th class="n">Trades</th><th>Slab</th><th class="n">To next</th></tr></thead><tbody id="incBody"></tbody></table></div></div>
+      </section>
+
+      <section id="v-analysis" class="view hidden">
+        <div class="grid" id="anKpis"></div>
+        <div class="panel"><h3>By mapping</h3><div id="chMap"></div></div>
+        <div class="panel"><h3>By product</h3><div id="chProd"></div></div>
+        <div class="panel"><h3>Daily trend</h3><div id="chTrend"></div></div>
+        <div class="panel"><h3>By branch</h3><div class="scroll"><table><thead><tr><th>Branch</th><th class="n">Brkg</th><th class="n">Vol</th><th class="n">Trades</th></tr></thead><tbody id="brBody"></tbody></table></div></div>
+      </section>
+
+      <section id="v-pledge" class="view hidden">
+        <div class="panel">
+          <h3>Margin / pledge</h3>
+          <p class="muted small">Upload NSE margin PDF or margin JSON in Cloud files (category margin). Holdings matched by ISIN/symbol for haircut estimate.</p>
+          <div class="grid" id="plKpis"></div>
+          <div class="scroll"><table><thead><tr><th>Client</th><th>Scrip</th><th class="n">Value</th><th class="n">MTF %</th><th class="n">Est. margin</th></tr></thead><tbody id="plBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="v-files" class="view hidden">
+        <div class="panel">
+          <h3>Cloud file library (shared all PCs)</h3>
+          <p class="muted small">Upload DailyMIS.xlsx, margin PDF/JSON here. Other PCs download or <b>Load into desk</b>.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
+            <select id="fCat" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+              <option value="dailymis">DailyMIS workbook</option>
+              <option value="margin">Margin PDF/JSON</option>
+              <option value="other">Other</option>
+            </select>
+            <input id="fNote" placeholder="Note" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
+            <button class="btn btn-g" style="width:auto" id="fUp">Upload to cloud</button>
+            <button class="btn btn-gh" style="width:auto" id="fLocal">Load local file into desk</button>
+          </div>
+          <input type="file" id="fIn" class="hidden" multiple accept=".xlsx,.xls,.csv,.pdf,.json">
+          <input type="file" id="fLocalIn" class="hidden" accept=".xlsx,.xls,.csv,.json">
+          <p class="small muted" id="fStat"></p>
+          <div class="scroll"><table><thead><tr><th>When</th><th>Name</th><th>Cat</th><th class="n">Size</th><th>By</th><th></th></tr></thead><tbody id="fBody"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="v-calls" class="view hidden">
+        <div class="panel">
+          <h3>Log call</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+            <input id="cId" placeholder="Client ID"><input id="cName" placeholder="Name">
+            <select id="cOut"><option>Connected — will trade</option><option>Connected — follow-up</option><option>Connected — not interested</option><option>Ringing</option><option>Not connected</option></select>
+            <input id="cFu" type="date">
+          </div>
+          <textarea id="cNote" placeholder="Note" style="margin-top:8px;min-height:60px"></textarea>
+          <button class="btn btn-g" style="width:auto;margin-top:8px" id="cSave">Save call</button>
+        </div>
+        <div class="panel"><h3>Recent calls</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Client</th><th>Outcome</th><th>By</th><th>Note</th></tr></thead><tbody id="cBody"></tbody></table></div></div>
+      </section>
+
+      <section id="v-reports" class="view hidden">
+        <div class="panel">
+          <h3>Export CSV</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button class="btn btn-g" style="width:auto" id="r1">MIS by client</button>
+            <button class="btn btn-gh" style="width:auto" id="r2">By mapping</button>
+            <button class="btn btn-gh" style="width:auto" id="r3">Holdings clients</button>
+            <button class="btn btn-gh" style="width:auto" id="r4">NCA sample</button>
+            <button class="btn btn-gh" style="width:auto" id="r5">Calls</button>
+          </div>
+          <p class="small muted" id="rStat" style="margin-top:10px"></p>
+        </div>
+      </section>
+
+      <section id="v-settings" class="view hidden">
+        <div class="panel">
+          <h3>Supabase</h3>
+          <div class="field"><label>Project URL</label><input id="cfgUrl"></div>
+          <div class="field"><label>Publishable key</label><input id="cfgKey"></div>
+          <button class="btn btn-g" style="width:auto" id="cfgSave">Save & connect</button>
+          <p class="small muted" id="cfgStat" style="margin-top:8px"></p>
+        </div>
+        <div class="panel">
+          <h3>Create dealer user</h3>
+          <div class="field"><label>Dealer ID</label><input id="nuId"></div>
+          <div class="field"><label>Name</label><input id="nuName"></div>
+          <div class="field"><label>Password</label><input id="nuPass" type="password"></div>
+          <div class="field"><label>Recovery code</label><input id="nuRec" type="password"></div>
+          <button class="btn btn-gh" style="width:auto" id="nuAdd">Add user</button>
+          <p class="small muted" id="nuStat"></p>
+        </div>
+        <div class="panel"><h3>Data in memory</h3><p class="small muted" id="memInfo">—</p>
+          <button class="btn btn-gh" style="width:auto;margin-top:8px" id="clrMem">Clear loaded data</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+const SLABS=[{name:'Slab 0',min:0,lbl:'Base'},{name:'Slab 1',min:5e4,lbl:'T1'},{name:'Slab 2',min:1e5,lbl:'T2'},{name:'Slab 3',min:2e5,lbl:'T3'},{name:'Slab 4',min:35e4,lbl:'T4'},{name:'Slab 5',min:5e5,lbl:'Top'}];
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const S={user:null,sb:null,daily:[],hold:[],mtf:[],nca:[],ncaCall:[],fno:[],mf:[],mapping:[],margin:[],calls:[]};
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const inr=n=>{n=Number(n)||0;return '₹'+n.toLocaleString('en-IN',{maximumFractionDigits:0})};
+const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
+async function sha(t){const b=new TextEncoder().encode(t);const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+
+function cfg(){return{url:LS.get('bd_url',''),key:LS.get('bd_key','')}}
+function initSb(){
+  const {url,key}=cfg();
+  if(!url||!key){setConn(false,'No keys');return null}
+  try{S.sb=window.supabase.createClient(url,key);setConn(true,'Connected');return S.sb}catch(e){setConn(false,'Bad keys');return null}
 }
-async function refresh(){status('Loading files...');const {data,error}=await sb.storage.from(bucket).list('',{limit:100,sortBy:{column:'name',order:'asc'}});if(error){status(error.message);return}const box=$('files');box.replaceChildren();for(const f of data||[]){if(!f.id)continue;const row=document.createElement('div'),name=document.createElement('span'),dl=document.createElement('button');name.textContent=f.name;dl.textContent='Download';dl.onclick=async()=>{const {data,error}=await sb.storage.from(bucket).download(f.name);if(error){status(error.message);return}const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};row.append(name,dl);box.append(row)}status((data||[]).filter(f=>f.id).length+' files available')}
-$('refresh').onclick=async()=>{await refresh();await syncDashboard()};$('publish').onclick=async()=>{const files=Array.from($('upload').files||[]);if(!files.length){status('Choose files first.');return}for(const f of files){if(!/\.(xlsx|xls|csv|json|pdf)$/i.test(f.name)){status('Unsupported file: '+f.name);return}status('Uploading '+f.name);const {error}=await sb.storage.from(bucket).upload(f.name,f,{upsert:true,contentType:f.type||'application/octet-stream'});if(error){status(error.message);return}}status('Files published.');await refresh();await syncDashboard();};start().catch(e=>$('notice').textContent=e.message);
-})();</script></body></html>
+function setConn(ok,tx){const el=document.getElementById('connPill');el.className='pill '+(ok?'ok':'bad');el.textContent=tx||(ok?'Connected':'Offline')}
+
+/* ---- Auth ---- */
+async function ensureLocalAdmin(){
+  const users=LS.get('bd_users',[]);
+  return users;
+}
+async function login(){
+  const adid=document.getElementById('adid').value.trim();
+  const pass=document.getElementById('adpass').value;
+  const err=document.getElementById('loginErr');
+  if(!adid||!pass){err.textContent='Enter ID and password';return}
+  const ph=await sha(pass);
+  // try supabase
+  const sb=initSb();
+  if(sb){
+    try{
+      const {data,error}=await sb.from('desk_users').select('*').eq('adid',adid).eq('active',true).maybeSingle();
+      if(!error && data){
+        if(data.password_hash!==ph){err.textContent='Wrong password';return}
+        enter({adid:data.adid,name:data.display_name||data.adid,role:data.role});
+        return;
+      }
+    }catch(e){}
+  }
+  const users=LS.get('bd_users',[]);
+  const u=users.find(x=>x.adid===adid);
+  if(!u){err.textContent='User not found. Run first-time setup or check ID.';return}
+  if(u.password_hash!==ph){err.textContent='Wrong password';return}
+  enter({adid:u.adid,name:u.name||u.adid,role:u.role||'admin'});
+}
+async function doSetup(){
+  const err=document.getElementById('setupErr');
+  const adid=document.getElementById('sadid').value.trim()||'admin';
+  const name=document.getElementById('sname').value.trim()||'Admin';
+  const pass=document.getElementById('spass').value;
+  const code=document.getElementById('scode').value;
+  const url=document.getElementById('surl').value.trim().replace(/\/$/,'');
+  const key=document.getElementById('skey').value.trim();
+  if(!pass||pass.length<4){err.textContent='Password min 4 chars';return}
+  if(!code||code.length<4){err.textContent='Set a recovery code and save it offline';return}
+  if(!url||!key){err.textContent='Supabase URL + publishable key required for multi-PC';return}
+  LS.set('bd_url',url);LS.set('bd_key',key);
+  const ph=await sha(pass), rh=await sha(code);
+  const user={adid,name,role:'admin',password_hash:ph,recovery_hash:rh};
+  LS.set('bd_users',[user]);
+  const sb=initSb();
+  if(sb){
+    try{
+      await sb.from('desk_users').upsert({adid,display_name:name,role:'admin',password_hash:ph,recovery_hash:rh,active:true},{onConflict:'adid'});
+    }catch(e){console.warn(e)}
+  }
+  enter({adid,name,role:'admin'});
+}
+async function doReset(){
+  const err=document.getElementById('resetErr');
+  const adid=document.getElementById('radid').value.trim();
+  const code=document.getElementById('rcode').value;
+  const n1=document.getElementById('rnew').value;
+  const n2=document.getElementById('rnew2').value;
+  if(n1!==n2||n1.length<4){err.textContent='Passwords must match (min 4)';return}
+  const rh=await sha(code), ph=await sha(n1);
+  const sb=initSb();
+  if(sb){
+    try{
+      const {data}=await sb.from('desk_users').select('*').eq('adid',adid).maybeSingle();
+      if(data){
+        if(data.recovery_hash!==rh){err.textContent='Wrong recovery code';return}
+        await sb.from('desk_users').update({password_hash:ph}).eq('adid',adid);
+        // local too
+        let users=LS.get('bd_users',[]);
+        const i=users.findIndex(x=>x.adid===adid);
+        if(i>=0){users[i].password_hash=ph;LS.set('bd_users',users)}
+        err.textContent='';toast('Password reset — login now');
+        document.getElementById('resetForm').classList.add('hidden');
+        document.getElementById('loginForm').classList.remove('hidden');
+        return;
+      }
+    }catch(e){}
+  }
+  let users=LS.get('bd_users',[]);
+  const i=users.findIndex(x=>x.adid===adid);
+  if(i<0){err.textContent='User not found';return}
+  if(users[i].recovery_hash!==rh){err.textContent='Wrong recovery code';return}
+  users[i].password_hash=ph;LS.set('bd_users',users);
+  toast('Password reset');document.getElementById('resetForm').classList.add('hidden');document.getElementById('loginForm').classList.remove('hidden');
+}
+
+function enter(user){
+  S.user=user;LS.set('bd_session',user);
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('userLbl').textContent=(user.role||'')+': '+user.name;
+  initSb();loadCalls();refreshHome();
+}
+
+/* ---- Parse multi-sheet workbook ---- */
+function sheetRows(wb,name){
+  const s=wb.Sheets[name];if(!s)return[];
+  return XLSX.utils.sheet_to_json(s,{defval:''});
+}
+function loadWorkbook(buf){
+  const wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true});
+  const names=wb.SheetNames;
+  const find=k=>names.find(n=>n.toLowerCase().replace(/\s/g,'')===k)||names.find(n=>n.toLowerCase().includes(k));
+  S.daily=sheetRows(wb,find('dailymis')||find('daily')||'Daily MIS');
+  S.hold=sheetRows(wb,find('holding')||'Holding');
+  S.mtf=sheetRows(wb,find('mtf')||'MTF');
+  S.nca=sheetRows(wb,find('nca')||'NCA');
+  // avoid loading full 138k into heavy UI at once — keep all but paginate
+  const ncc=names.find(n=>/nca\s*call/i.test(n));
+  S.ncaCall=ncc?sheetRows(wb,ncc):[];
+  S.fno=sheetRows(wb,find('fno')||'FnO');
+  S.mf=sheetRows(wb,find('mf')||'MF');
+  S.mapping=sheetRows(wb,find('mapping')||'Mapping');
+  // normalize daily fields
+  S.daily=S.daily.map(r=>({
+    ...r,
+    ClientID:r.ClientID||r.ClientId||'',
+    TotalBrkg:Number(r.TotalBrkg??r['Total Brkg']??0)||0,
+    TotalVol:Number(r.TotalVol??r.TotalVolume??r['Total Volume']??0)||0,
+    Product:String(r.Product??''),
+    Branch:String(r.Branch??r.Br??''),
+    Mapping:String(r.Mapping??''),
+    dtform:r.dtform?String(r.dtform).slice(0,10):''
+  }));
+  updateDataPill();refreshHome();toast('Workbook loaded: MIS '+S.daily.length+' · Hold '+S.hold.length+' · NCA '+S.nca.length);
+}
+function loadMarginJson(text){
+  try{
+    const j=JSON.parse(text);
+    S.margin=j.rows||j||[];
+    toast('Margin JSON: '+S.margin.length+' symbols');
+  }catch(e){toast('Invalid JSON')}
+}
+function updateDataPill(){
+  document.getElementById('dataPill').textContent=S.daily.length? (S.daily.length.toLocaleString('en-IN')+' MIS rows'):'No data';
+  document.getElementById('memInfo').textContent=`MIS ${S.daily.length} · Hold ${S.hold.length} · MTF ${S.mtf.length} · NCA ${S.nca.length} · Calls ${S.ncaCall.length} · Margin ${S.margin.length}`;
+}
+
+/* ---- Aggregations ---- */
+function clientAgg(){
+  const m={};
+  S.daily.forEach(r=>{
+    const id=String(r.ClientID||'').trim();if(!id)return;
+    if(!m[id])m[id]={id,map:r.Mapping||'',brkg:0,vol:0,n:0,last:'',products:{}};
+    m[id].brkg+=r.TotalBrkg;m[id].vol+=r.TotalVol;m[id].n++;
+    if(r.dtform>=m[id].last)m[id].last=r.dtform;
+    const p=r.Product||'OTHER';m[id].products[p]=(m[id].products[p]||0)+r.TotalBrkg;
+  });
+  return m;
+}
+function mapAgg(){
+  const m={};
+  S.daily.forEach(r=>{
+    const k=String(r.Mapping||'Not Map').trim()||'Not Map';
+    if(!m[k])m[k]={brkg:0,n:0};m[k].brkg+=r.TotalBrkg;m[k].n++;
+  });
+  return m;
+}
+function slabOf(a){
+  let cur=SLABS[0],next=SLABS[1]||null;
+  SLABS.forEach((s,i)=>{if(a>=s.min){cur=s;next=SLABS[i+1]||null}});
+  return{cur,next,gap:next?Math.max(0,next.min-a):0,pct:next?Math.min(100,(a-cur.min)/Math.max(1,next.min-cur.min)*100):100};
+}
+
+/* ---- Renders ---- */
+function refreshHome(){
+  const a=clientAgg();const list=Object.values(a);
+  const brkg=list.reduce((s,x)=>s+x.brkg,0);
+  document.getElementById('homeKpis').innerHTML=`
+    <div class="kpi"><div class="l">Brokerage</div><div class="v">${inr(brkg)}</div></div>
+    <div class="kpi"><div class="l">Trades</div><div class="v">${S.daily.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">Clients</div><div class="v">${list.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">Holdings rows</div><div class="v">${S.hold.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">NCA</div><div class="v">${S.nca.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">MTF rows</div><div class="v">${S.mtf.length.toLocaleString('en-IN')}</div></div>`;
+  document.getElementById('brief').textContent=S.daily.length
+    ?`Loaded ${S.daily.length.toLocaleString('en-IN')} MIS trades · ${list.length} clients · brkg ${inr(brkg)}. Use Cloud files so other PCs load the same workbook.`
+    :'Upload DailyMIS.xlsx via Cloud files or Local load.';
+  updateDataPill();
+}
+function renderDash(){
+  const a=clientAgg();const list=Object.values(a).sort((x,y)=>y.brkg-x.brkg);
+  const brkg=list.reduce((s,x)=>s+x.brkg,0),vol=list.reduce((s,x)=>s+x.vol,0);
+  document.getElementById('dashKpis').innerHTML=`
+    <div class="kpi"><div class="l">Brokerage</div><div class="v">${inr(brkg)}</div></div>
+    <div class="kpi"><div class="l">Volume</div><div class="v">${inr(vol)}</div></div>
+    <div class="kpi"><div class="l">Clients</div><div class="v">${list.length}</div></div>
+    <div class="kpi"><div class="l">Trades</div><div class="v">${S.daily.length.toLocaleString('en-IN')}</div></div>`;
+  document.getElementById('topCli').innerHTML=list.slice(0,50).map(r=>`<tr><td>${esc(r.id)}</td><td>${esc(r.map)}</td><td class="n">${inr(r.vol)}</td><td class="n">${inr(r.brkg)}</td><td class="n">${r.n}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No data</td></tr>';
+}
+function renderMis(){
+  const q=(document.getElementById('misQ').value||'').toLowerCase();
+  const prod=document.getElementById('misProd').value;
+  const sel=document.getElementById('misProd');
+  if(sel.options.length<=1){
+    const ps=[...new Set(S.daily.map(r=>r.Product).filter(Boolean))].sort();
+    ps.forEach(p=>{const o=document.createElement('option');o.value=p;o.textContent=p;sel.appendChild(o)});
+  }
+  let rows=S.daily;
+  if(prod)rows=rows.filter(r=>r.Product===prod);
+  if(q)rows=rows.filter(r=>(r.ClientID+' '+r.Branch+' '+r.Product+' '+r.Mapping).toLowerCase().includes(q));
+  document.getElementById('misBody').innerHTML=rows.slice(0,300).map(r=>`<tr><td>${esc(r.dtform)}</td><td>${esc(r.ClientID)}</td><td>${esc(r.Branch)}</td><td>${esc(r.Product)}</td><td class="n">${inr(r.TotalVol)}</td><td class="n">${inr(r.TotalBrkg)}</td><td>${esc(r.Mapping)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">No rows</td></tr>';
+}
+function renderHold(){
+  const mode=document.getElementById('holdMode').value;
+  const q=(document.getElementById('holdQ').value||'').toLowerCase();
+  const by={};
+  S.hold.forEach(r=>{
+    const id=String(r.ClientID||'').trim();if(!id)return;
+    const val=Number(r['Total Value']??r.Value??0)||0;
+    if(!by[id])by[id]={id,name:r['Client Name']||'',val:0,n:0};
+    by[id].val+=val;by[id].n++;
+  });
+  const clients=Object.values(by);
+  const tot=clients.reduce((s,c)=>s+c.val,0);
+  const agg=clientAgg();
+  const pledge=clients.filter(c=>c.val>=1e5 && (agg[c.id]?.brkg||0)<5000).sort((a,b)=>b.val-a.val);
+  document.getElementById('holdKpis').innerHTML=`
+    <div class="kpi"><div class="l">Rows</div><div class="v">${S.hold.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">Value</div><div class="v">${inr(tot)}</div></div>
+    <div class="kpi"><div class="l">Clients</div><div class="v">${clients.length}</div></div>
+    <div class="kpi"><div class="l">Pledge ideas</div><div class="v">${pledge.length}</div></div>`;
+  const head=document.getElementById('holdHead'),body=document.getElementById('holdBody');
+  if(mode==='pledge'){
+    head.innerHTML='<tr><th>Client</th><th>Name</th><th class="n">Holding</th><th class="n">MIS brkg</th><th></th></tr>';
+    body.innerHTML=pledge.filter(c=>!q||(c.id+c.name).toLowerCase().includes(q)).slice(0,100).map(c=>`<tr><td>${esc(c.id)}</td><td>${esc(c.name)}</td><td class="n">${inr(c.val)}</td><td class="n">${inr(agg[c.id]?.brkg||0)}</td><td><button class="btn-mini" onclick="prefillCall('${esc(c.id)}','${esc(c.name)}')">Log call</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">None</td></tr>';
+  }else if(mode==='row'){
+    head.innerHTML='<tr><th>Client</th><th>Scrip</th><th class="n">Qty</th><th class="n">Value</th></tr>';
+    let rows=S.hold;
+    if(q)rows=rows.filter(r=>(String(r.ClientID)+String(r['Script Name']||'')).toLowerCase().includes(q));
+    body.innerHTML=rows.slice(0,200).map(r=>`<tr><td>${esc(r.ClientID)}</td><td>${esc(r['Script Name']||r.ISIN)}</td><td class="n">${r.Qty||0}</td><td class="n">${inr(r['Total Value'])}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No data</td></tr>';
+  }else{
+    head.innerHTML='<tr><th>Client</th><th>Name</th><th class="n">Value</th><th class="n">Scrips</th><th class="n">MIS brkg</th></tr>';
+    let list=clients.sort((a,b)=>b.val-a.val);
+    if(q)list=list.filter(c=>(c.id+c.name).toLowerCase().includes(q));
+    body.innerHTML=list.slice(0,150).map(c=>`<tr><td>${esc(c.id)}</td><td>${esc(c.name)}</td><td class="n">${inr(c.val)}</td><td class="n">${c.n}</td><td class="n">${inr(agg[c.id]?.brkg||0)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No data</td></tr>';
+  }
+}
+function renderMtf(){
+  // MTF sheet Avg TF — pick latest month column
+  const sample=S.mtf[0]||{};
+  const tfCols=Object.keys(sample).filter(k=/avg tf/i.test(k)&&!/fy/i.test(k));
+  const latest=tfCols[0]||'FY 26-27 Avg TF';
+  let sum=0,n=0;
+  const rows=S.mtf.map(r=>{
+    const v=Number(r[latest]??r['FY 26-27 Avg TF']??0)||0;
+    if(v>0){sum+=v;n++}
+    return {...r,_tf:v,_rev:Number(r['FY 26-27 Rev']??0)||0};
+  }).filter(r=>r._tf>0||r._rev>0).sort((a,b)=>b._tf-a._tf);
+  document.getElementById('mtfKpis').innerHTML=`
+    <div class="kpi"><div class="l">MTF clients (tf&gt;0)</div><div class="v">${n}</div></div>
+    <div class="kpi"><div class="l">Sum Avg TF</div><div class="v">${inr(sum)}</div></div>
+    <div class="kpi"><div class="l">Sheet rows</div><div class="v">${S.mtf.length.toLocaleString('en-IN')}</div></div>`;
+  document.getElementById('mtfBody').innerHTML=rows.slice(0,100).map(r=>`<tr><td>${esc(r.ClientID)}</td><td>${esc(r['Client Name'])}</td><td>${esc(r.Branch)}</td><td>${esc(r.Status)}</td><td class="n">${inr(r._tf)}</td><td class="n">${inr(r._rev)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No MTF</td></tr>';
+  const mis={};
+  S.daily.filter(r=>String(r.Product).toUpperCase()==='MTF').forEach(r=>{
+    const id=r.ClientID;if(!mis[id])mis[id]={id,vol:0,brkg:0,n:0};
+    mis[id].vol+=r.TotalVol;mis[id].brkg+=r.TotalBrkg;mis[id].n++;
+  });
+  document.getElementById('mtfMisBody').innerHTML=Object.values(mis).sort((a,b)=>b.brkg-a.brkg).slice(0,80).map(r=>`<tr><td>${esc(r.id)}</td><td class="n">${inr(r.vol)}</td><td class="n">${inr(r.brkg)}</td><td class="n">${r.n}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">No Product=MTF in Daily MIS</td></tr>';
+}
+function renderNca(){
+  const q=(document.getElementById('ncaQ').value||'').toLowerCase();
+  const st=document.getElementById('ncaSt').value;
+  let rows=S.nca;
+  if(st)rows=rows.filter(r=>String(r.Status||'').includes(st));
+  if(q)rows=rows.filter(r=>(String(r.ClientID)+String(r.ClientName||'')+String(r.CITY||'')+String(r.Mapping||'')).toLowerCase().includes(q));
+  const active=S.nca.filter(r=>/active/i.test(String(r.Status||''))).length;
+  document.getElementById('ncaKpis').innerHTML=`
+    <div class="kpi"><div class="l">NCA total</div><div class="v">${S.nca.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">Active</div><div class="v">${active.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">Calling rows</div><div class="v">${S.ncaCall.length.toLocaleString('en-IN')}</div></div>
+    <div class="kpi"><div class="l">Showing</div><div class="v">${Math.min(rows.length,200)}</div></div>`;
+  document.getElementById('ncaBody').innerHTML=rows.slice(0,200).map(r=>`<tr>
+    <td>${esc(r.ClientID)}</td><td>${esc(r.ClientName)}</td><td>${esc(r.CITY)}</td><td>${esc(r.Status)}</td><td>${esc(r.Mapping)}</td><td>${esc(r['RM Name'])}</td>
+    <td><button class="btn-mini" onclick="prefillCall('${esc(r.ClientID)}','${esc(r.ClientName)}')">Log call</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">No NCA</td></tr>';
+  document.getElementById('ncaCallBody').innerHTML=S.ncaCall.slice(0,100).map(r=>`<tr>
+    <td>${esc(r.ClientID)}</td><td>${esc(r['Assign Dealer ' ]||r['Assign Dealer'])}</td>
+    <td>${esc(String(r['Calling Date ']||r['Calling Date']||'').slice(0,10))}</td>
+    <td>${esc(r['Status ']||r.Status)}</td><td>${esc(r.Lead)}</td><td class="small">${esc(r['Detail Feedback ']||r['Detail Feedback'])}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No calling sheet</td></tr>';
+}
+function renderGrowth(){
+  const agg=clientAgg();
+  const list=Object.values(agg);
+  const quiet=list.filter(c=>c.n>=2 && c.last && daysBetween(c.last)>=14).sort((a,b)=>b.brkg-a.brkg);
+  const fno=list.filter(c=>(c.products['F&O']||c.products['FO']||c.products['FnO']||0)>0||Object.keys(c.products).some(p=/f.?o|opt|fut/i.test(p))).sort((a,b)=>b.brkg-a.brkg);
+  const holdBy={};
+  S.hold.forEach(r=>{const id=String(r.ClientID||'');holdBy[id]=(holdBy[id]||0)+(Number(r['Total Value'])||0)});
+  const sleep=Object.entries(holdBy).map(([id,val])=>({id,val,brkg:agg[id]?.brkg||0,n:agg[id]?.n||0,last:agg[id]?.last||'',map:agg[id]?.map||''}))
+    .filter(x=>x.val>=5e5 && x.brkg<3000).sort((a,b)=>b.val-a.val);
+  const tab=document.querySelector('.tab.on')?.dataset.gt||'quiet';
+  document.getElementById('grKpis').innerHTML=`
+    <div class="kpi"><div class="l">Quiet 14d+</div><div class="v">${quiet.length}</div></div>
+    <div class="kpi"><div class="l">F&O clients</div><div class="v">${fno.length}</div></div>
+    <div class="kpi"><div class="l">Sleeping giants</div><div class="v">${sleep.length}</div></div>`;
+  let rows=quiet.map(c=>({...c,why:'Silent '+daysBetween(c.last)+'d'}));
+  if(tab==='fno')rows=fno.map(c=>({...c,why:'F&O book'}));
+  if(tab==='sleep')rows=sleep.map(c=>({...c,why:'Hold '+inr(c.val)}));
+  document.getElementById('grBody').innerHTML=rows.slice(0,80).map((c,i)=>`<tr>
+    <td>${i+1}</td><td>${esc(c.id)}</td><td>${esc(c.map||'')}</td><td class="n">${inr(c.brkg)}</td><td class="n">${c.n||0}</td>
+    <td>${esc(c.last||'')}</td><td class="small">${esc(c.why)}</td>
+    <td><button class="btn-mini" onclick="prefillCall('${esc(c.id)}','')">Log call</button></td></tr>`).join('')||'<tr><td colspan="8" class="muted">Load MIS</td></tr>';
+}
+function daysBetween(iso){const t=Date.parse(iso);if(!t)return 9999;return Math.floor((Date.now()-t)/864e5)}
+function renderInc(){
+  const who=(document.getElementById('slabWho').value||'').trim();
+  const tgt=Number(document.getElementById('slabTgt').value)||0;
+  const ma=mapAgg();
+  let my=0;
+  if(who){my=ma[who]?.brkg||Object.entries(ma).find(([k])=>k.toLowerCase()===who.toLowerCase())?.[1]?.brkg||0}
+  else{my=Object.values(ma).reduce((s,x)=>s+x.brkg,0)}
+  const sl=slabOf(my);
+  document.getElementById('slabCard').innerHTML=`
+    <div style="display:flex;flex-wrap:wrap;gap:16px">
+      <div><div class="small muted">Brokerage</div><div style="font-size:1.4rem;font-weight:800;color:var(--g)">${inr(my)}</div></div>
+      <div><div class="small muted">Slab</div><div style="font-weight:700">${esc(sl.cur.name)} (${esc(sl.cur.lbl)})</div></div>
+      <div><div class="small muted">Next</div><div>${sl.next?esc(sl.next.name)+' @ '+inr(sl.next.min):'Max'}</div></div>
+      <div><div class="small muted">Gap</div><div style="font-weight:700">${sl.next?inr(sl.gap):'—'}</div></div>
+      ${tgt?`<div><div class="small muted">Target</div><div>${inr(tgt)} · ${(my/tgt*100).toFixed(0)}%</div></div>`:''}
+    </div>
+    <div style="height:10px;background:var(--p2);border-radius:99px;margin-top:10px;overflow:hidden"><div style="height:100%;width:${sl.pct}%;background:linear-gradient(90deg,var(--g),#e8c56a)"></div></div>`;
+  document.getElementById('incBody').innerHTML=Object.entries(ma).map(([name,v])=>{
+    const s=slabOf(v.brkg);return{name,...v,slab:s.cur.name,gap:s.gap};
+  }).sort((a,b)=>b.brkg-a.brkg).map(r=>`<tr><td>${esc(r.name)}</td><td class="n">${inr(r.brkg)}</td><td class="n">${r.n}</td><td>${esc(r.slab)}</td><td class="n">${r.gap?inr(r.gap):'—'}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No data</td></tr>';
+}
+function bars(el,items,val,lab){
+  if(!el)return;if(!items.length){el.innerHTML='<p class="muted small">No data</p>';return}
+  const max=Math.max(...items.map(val),1);
+  el.innerHTML=items.map(it=>`<div class="bar-row"><div class="bar-l" title="${esc(lab(it))}">${esc(lab(it))}</div><div class="bar-t"><div class="bar-f" style="width:${Math.max(2,val(it)/max*100)}%"></div></div><div class="bar-v">${inr(val(it))}</div></div>`).join('');
+}
+function renderAnalysis(){
+  const ma=mapAgg();const list=Object.entries(ma).map(([name,v])=>({name,...v})).sort((a,b)=>b.brkg-a.brkg);
+  const brkg=list.reduce((s,x)=>s+x.brkg,0);
+  document.getElementById('anKpis').innerHTML=`
+    <div class="kpi"><div class="l">Brokerage</div><div class="v">${inr(brkg)}</div></div>
+    <div class="kpi"><div class="l">Mappings</div><div class="v">${list.length}</div></div>
+    <div class="kpi"><div class="l">Trades</div><div class="v">${S.daily.length.toLocaleString('en-IN')}</div></div>`;
+  bars(document.getElementById('chMap'),list.slice(0,12),x=>x.brkg,x=>x.name);
+  const prod={};S.daily.forEach(r=>{const p=r.Product||'OTHER';prod[p]=(prod[p]||0)+r.TotalBrkg});
+  bars(document.getElementById('chProd'),Object.entries(prod).map(([name,brkg])=>({name,brkg})).sort((a,b)=>b.brkg-a.brkg).slice(0,10),x=>x.brkg,x=>x.name);
+  const byD={};S.daily.forEach(r=>{const d=r.dtform;if(!d)return;byD[d]=(byD[d]||0)+r.TotalBrkg});
+  bars(document.getElementById('chTrend'),Object.keys(byD).sort().slice(-30).map(d=>({d,brkg:byD[d]})),x=>x.brkg,x=>x.d);
+  const br={};S.daily.forEach(r=>{const b=r.Branch||'—';if(!br[b])br[b]={brkg:0,vol:0,n:0};br[b].brkg+=r.TotalBrkg;br[b].vol+=r.TotalVol;br[b].n++});
+  document.getElementById('brBody').innerHTML=Object.entries(br).map(([name,v])=>({name,...v})).sort((a,b)=>b.brkg-a.brkg).slice(0,30)
+    .map(r=>`<tr><td>${esc(r.name)}</td><td class="n">${inr(r.brkg)}</td><td class="n">${inr(r.vol)}</td><td class="n">${r.n}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>';
+}
+function renderPledge(){
+  const mByIsin={},mBySym={};
+  S.margin.forEach(m=>{if(m.isin)mByIsin[String(m.isin).toUpperCase()]=m;if(m.symbol)mBySym[String(m.symbol).toUpperCase()]=m});
+  let tot=0,marg=0,n=0;
+  const rows=[];
+  S.hold.forEach(r=>{
+    const isin=String(r.ISIN||'').toUpperCase();
+    const name=String(r['Script Name']||'');
+    const val=Number(r['Total Value'])||0;
+    let m=mByIsin[isin];
+    if(!m){const sym=name.split(' ')[0]?.toUpperCase();m=mBySym[sym]}
+    const pct=m?(m.mtf_pct||m.collateral_pct||25):null;
+    const est=pct!=null?val*(pct/100):0;
+    if(pct!=null){tot+=val;marg+=est;n++}
+    if(val>=50000)rows.push({id:r.ClientID,scrip:name,val,pct:pct??'—',est});
+  });
+  document.getElementById('plKpis').innerHTML=`
+    <div class="kpi"><div class="l">Matched value</div><div class="v">${inr(tot)}</div></div>
+    <div class="kpi"><div class="l">Est. margin</div><div class="v">${inr(marg)}</div></div>
+    <div class="kpi"><div class="l">Matched lines</div><div class="v">${n}</div></div>
+    <div class="kpi"><div class="l">Margin symbols</div><div class="v">${S.margin.length}</div></div>`;
+  document.getElementById('plBody').innerHTML=rows.sort((a,b)=>b.val-a.val).slice(0,150).map(r=>`<tr>
+    <td>${esc(r.id)}</td><td>${esc(r.scrip)}</td><td class="n">${inr(r.val)}</td><td class="n">${r.pct}</td><td class="n">${inr(r.est)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Load holdings + margin JSON</td></tr>';
+}
+
+/* ---- Cloud files ---- */
+async function refreshFiles(){
+  const body=document.getElementById('fBody');
+  const sb=S.sb||initSb();
+  if(!sb){body.innerHTML='<tr><td colspan="6" class="muted">Connect Supabase in Settings</td></tr>';return}
+  const {data,error}=await sb.from('desk_files').select('*').order('created_at',{ascending:false}).limit(100);
+  if(error){body.innerHTML=`<tr><td colspan="6" class="muted">${esc(error.message)} — run sql/schema.sql</td></tr>`;return}
+  if(!data?.length){body.innerHTML='<tr><td colspan="6" class="muted">No files yet</td></tr>';return}
+  body.innerHTML=data.map(f=>`<tr>
+    <td class="small">${esc(new Date(f.created_at).toLocaleString('en-IN'))}</td>
+    <td>${esc(f.name)}</td><td><span class="pill">${esc(f.category)}</span></td>
+    <td class="n">${Math.round((f.size_bytes||0)/1024)} KB</td><td class="small">${esc(f.uploaded_by)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn-mini" data-dl="${esc(f.storage_path)}" data-nm="${esc(f.name)}">Download</button>
+      <button class="btn-mini" data-ld="${esc(f.storage_path)}" data-nm="${esc(f.name)}" data-cat="${esc(f.category)}">Load into desk</button>
+    </td></tr>`).join('');
+}
+async function uploadCloud(files){
+  const sb=S.sb||initSb();if(!sb){toast('Connect Supabase');return}
+  const cat=document.getElementById('fCat').value;
+  const note=document.getElementById('fNote').value;
+  const st=document.getElementById('fStat');
+  for(const file of files){
+    st.textContent='Uploading '+file.name+'…';
+    const path=cat+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const {error:e1}=await sb.storage.from('desk-files').upload(path,file,{upsert:false});
+    if(e1){st.textContent=e1.message;toast(e1.message);return}
+    await sb.from('desk_files').insert({name:file.name,category:cat,size_bytes:file.size,storage_path:path,uploaded_by:S.user?.adid||'',note,mime:file.type||''});
+  }
+  st.textContent='Uploaded';toast('Uploaded');refreshFiles();
+}
+async function downloadCloud(path,name){
+  const sb=S.sb||initSb();const {data,error}=await sb.storage.from('desk-files').download(path);
+  if(error){toast(error.message);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click();
+}
+async function loadCloud(path,name,cat){
+  const sb=S.sb||initSb();const st=document.getElementById('fStat');
+  st.textContent='Loading '+name+'…';
+  const {data,error}=await sb.storage.from('desk-files').download(path);
+  if(error){toast(error.message);return}
+  const buf=await data.arrayBuffer();
+  if(/\.json$/i.test(name)||cat==='margin'&&/\.json$/i.test(name)){
+    loadMarginJson(new TextDecoder().decode(buf));
+  }else if(/\.xlsx|\.xls|\.csv/i.test(name)){
+    loadWorkbook(buf);
+  }else if(/\.pdf$/i.test(name)){
+    toast('PDF stored — use margin JSON for pledge calc (sample_margin.json or export from PDF)');
+  }else toast('Loaded file (type not auto-parsed)');
+  st.textContent='Loaded '+name;go('home');
+}
+
+/* ---- Calls ---- */
+async function loadCalls(){
+  const sb=S.sb||initSb();if(!sb)return;
+  try{const {data}=await sb.from('call_log').select('*').order('created_at',{ascending:false}).limit(80);S.calls=data||[];renderCalls()}catch(e){}
+}
+function renderCalls(){
+  document.getElementById('cBody').innerHTML=(S.calls||[]).map(c=>`<tr><td>${esc(c.call_date)}</td><td>${esc(c.client_id)}</td><td>${esc(c.outcome)}</td><td>${esc(c.by_user)}</td><td class="small">${esc(c.note)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">No calls</td></tr>';
+}
+async function saveCall(){
+  const row={call_date:new Date().toISOString().slice(0,10),client_id:document.getElementById('cId').value.trim(),client_name:document.getElementById('cName').value.trim(),
+    outcome:document.getElementById('cOut').value,note:document.getElementById('cNote').value.trim(),followup:document.getElementById('cFu').value||null,
+    dealer:S.user?.name||'',by_user:S.user?.adid||''};
+  if(!row.client_id){toast('Client ID required');return}
+  const sb=S.sb||initSb();
+  if(sb){const {error}=await sb.from('call_log').insert(row);if(error)toast(error.message);else{toast('Saved');loadCalls()}}
+  else{S.calls.unshift(row);renderCalls();toast('Saved locally')}
+}
+function prefillCall(id,name){go('calls');document.getElementById('cId').value=id;document.getElementById('cName').value=name||''}
+
+/* ---- Reports ---- */
+function csv(name,rows){
+  if(!rows.length){toast('Empty');return}
+  const h=Object.keys(rows[0]);
+  const lines=[h.join(',')].concat(rows.map(r=>h.map(k=>{let v=r[k]==null?'':String(r[k]);if(/[",\n]/.test(v))v='"'+v.replace(/"/g,'""')+'"';return v}).join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download=name;a.click();
+  document.getElementById('rStat').textContent='Downloaded '+name;
+}
+function go(v){
+  document.querySelectorAll('.view').forEach(e=>e.classList.add('hidden'));
+  document.getElementById('v-'+v)?.classList.remove('hidden');
+  document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===v));
+  const titles={home:'Home',dashboard:'Dashboard',dailymis:'Daily MIS',holdings:'Holdings',mtf:'MTF',nca:'NCA',growth:'Growth',incentives:'Incentives',analysis:'Analysis',pledge:'Margin / Pledge',files:'Cloud files',calls:'Call log',reports:'Reports',settings:'Settings'};
+  document.getElementById('title').textContent=titles[v]||v;
+  try{
+    if(v==='dashboard')renderDash();
+    if(v==='dailymis')renderMis();
+    if(v==='holdings')renderHold();
+    if(v==='mtf')renderMtf();
+    if(v==='nca')renderNca();
+    if(v==='growth')renderGrowth();
+    if(v==='incentives')renderInc();
+    if(v==='analysis')renderAnalysis();
+    if(v==='pledge')renderPledge();
+    if(v==='files')refreshFiles();
+    if(v==='calls')renderCalls();
+    if(v==='settings'){
+      document.getElementById('cfgUrl').value=cfg().url;
+      document.getElementById('cfgKey').value=cfg().key;
+      updateDataPill();
+    }
+  }catch(e){console.error(e);toast('Render error: '+e.message)}
+}
+
+/* ---- Wire ---- */
+document.getElementById('btnLogin').onclick=login;
+document.getElementById('btnShowReset').onclick=()=>{document.getElementById('loginForm').classList.add('hidden');document.getElementById('resetForm').classList.remove('hidden')};
+document.getElementById('btnBackLogin').onclick=()=>{document.getElementById('resetForm').classList.add('hidden');document.getElementById('loginForm').classList.remove('hidden')};
+document.getElementById('btnReset').onclick=doReset;
+document.getElementById('btnSetup').onclick=doSetup;
+document.getElementById('btnLogout').onclick=()=>{S.user=null;LS.set('bd_session',null);location.reload()};
+document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>go(n.dataset.v));
+document.getElementById('misQ').oninput=()=>renderMis();
+document.getElementById('misProd').onchange=()=>renderMis();
+document.getElementById('holdQ').oninput=()=>renderHold();
+document.getElementById('holdMode').onchange=()=>renderHold();
+document.getElementById('ncaQ').oninput=()=>renderNca();
+document.getElementById('ncaSt').onchange=()=>renderNca();
+document.querySelectorAll('[data-gt]').forEach(t=>t.onclick=()=>{document.querySelectorAll('[data-gt]').forEach(x=>x.classList.remove('on'));t.classList.add('on');renderGrowth()});
+document.getElementById('slabGo').onclick=renderInc;
+document.getElementById('fUp').onclick=()=>document.getElementById('fIn').click();
+document.getElementById('fIn').onchange=e=>{if(e.target.files?.length)uploadCloud(e.target.files);e.target.value=''};
+document.getElementById('fLocal').onclick=()=>document.getElementById('fLocalIn').click();
+document.getElementById('fLocalIn').onchange=async e=>{
+  const f=e.target.files?.[0];if(!f)return;
+  const buf=await f.arrayBuffer();
+  if(/\.json$/i.test(f.name))loadMarginJson(new TextDecoder().decode(buf));
+  else loadWorkbook(buf);
+  e.target.value='';
+};
+document.addEventListener('click',e=>{
+  const dl=e.target.closest?.('[data-dl]');if(dl)downloadCloud(dl.dataset.dl,dl.dataset.nm);
+  const ld=e.target.closest?.('[data-ld]');if(ld)loadCloud(ld.dataset.ld,ld.dataset.nm,ld.dataset.cat);
+});
+document.getElementById('cSave').onclick=saveCall;
+document.getElementById('cfgSave').onclick=()=>{
+  LS.set('bd_url',document.getElementById('cfgUrl').value.trim().replace(/\/$/,''));
+  LS.set('bd_key',document.getElementById('cfgKey').value.trim());
+  initSb();document.getElementById('cfgStat').textContent='Saved';
+};
+document.getElementById('nuAdd').onclick=async()=>{
+  if(S.user?.role!=='admin'){toast('Admin only');return}
+  const adid=document.getElementById('nuId').value.trim();
+  const name=document.getElementById('nuName').value.trim();
+  const pass=document.getElementById('nuPass').value;
+  const rec=document.getElementById('nuRec').value;
+  if(!adid||!pass||!rec){toast('Fill all fields');return}
+  const ph=await sha(pass),rh=await sha(rec);
+  const users=LS.get('bd_users',[]);
+  users.push({adid,name,role:'dealer',password_hash:ph,recovery_hash:rh});
+  LS.set('bd_users',users);
+  const sb=S.sb||initSb();
+  if(sb)await sb.from('desk_users').upsert({adid,display_name:name,role:'dealer',password_hash:ph,recovery_hash:rh,active:true},{onConflict:'adid'});
+  document.getElementById('nuStat').textContent='User '+adid+' created';
+};
+document.getElementById('clrMem').onclick=()=>{S.daily=[];S.hold=[];S.mtf=[];S.nca=[];S.ncaCall=[];S.fno=[];S.mf=[];S.margin=[];refreshHome();toast('Cleared')};
+document.getElementById('r1').onclick=()=>{const a=clientAgg();csv('mis_clients.csv',Object.values(a).map(x=>({client:x.id,mapping:x.map,brokerage:Math.round(x.brkg),volume:Math.round(x.vol),trades:x.n,last:x.last})))};
+document.getElementById('r2').onclick=()=>{const m=mapAgg();csv('by_mapping.csv',Object.entries(m).map(([mapping,v])=>({mapping,brokerage:Math.round(v.brkg),trades:v.n})))};
+document.getElementById('r3').onclick=()=>{const by={};S.hold.forEach(r=>{const id=r.ClientID;by[id]=(by[id]||0)+(Number(r['Total Value'])||0)});csv('holdings.csv',Object.entries(by).map(([client,value])=>({client,value:Math.round(value)})))};
+document.getElementById('r4').onclick=()=>csv('nca_sample.csv',S.nca.slice(0,5000).map(r=>({ClientID:r.ClientID,ClientName:r.ClientName,CITY:r.CITY,Status:r.Status,Mapping:r.Mapping})));
+document.getElementById('r5').onclick=()=>csv('calls.csv',(S.calls||[]).map(c=>({date:c.call_date,client:c.client_id,outcome:c.outcome,by:c.by_user,note:c.note})));
+
+// boot
+(function(){
+  const users=LS.get('bd_users',[]);
+  const {url,key}=cfg();
+  if(!users.length && !url){
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('setupForm').classList.remove('hidden');
+    document.getElementById('setupHint').textContent='';
+  }else if(!users.length){
+    document.getElementById('setupHint').textContent='No local users — open first-time setup if admin not in Supabase yet.';
+    // still allow setup
+    const b=document.createElement('button');b.className='btn btn-gh';b.style.width='100%';b.style.marginTop='8px';b.textContent='First-time setup';
+    b.onclick=()=>{document.getElementById('loginForm').classList.add('hidden');document.getElementById('setupForm').classList.remove('hidden');
+      document.getElementById('surl').value=url;document.getElementById('skey').value=key};
+    document.getElementById('loginForm').appendChild(b);
+  }
+  const sess=LS.get('bd_session',null);
+  if(sess?.adid)enter(sess);
+})();
+</script>
+</body>
+</html>
