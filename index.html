@@ -88,7 +88,7 @@ td.n,th.n{text-align:right}
       <p class="err" id="resetErr"></p>
     </div>
     <div id="setupForm" class="hidden">
-      <p class="small muted" style="margin-bottom:10px">First-time setup — create primary Admin account (saved to Supabase + this browser).</p>
+      <p class="small muted" style="margin-bottom:10px">Admin first-time setup only. After this, put the same URL/key into <b>config.json</b> on GitHub so every dealer gets them automatically.</p>
       <div class="field"><label>Admin ID</label><input id="sadid" placeholder="admin"></div>
       <div class="field"><label>Display name</label><input id="sname" placeholder="Team Leader"></div>
       <div class="field"><label>Password</label><input id="spass" type="password"></div>
@@ -132,10 +132,16 @@ td.n,th.n{text-align:right}
     <div class="content">
       <section id="v-home" class="view">
         <div class="grid" id="homeKpis"></div>
-        <div class="panel"><h3>Desk briefing</h3><p class="muted small" id="brief">Upload DailyMIS.xlsx via Cloud files (or local), then explore tabs. Data is shared across PCs through Supabase Storage.</p></div>
+        <div class="panel"><h3>Desk briefing</h3><p class="muted small" id="brief">1) Settings: Supabase URL + publishable key · 2) Cloud files: Upload DailyMIS.xlsx (auto-loads here) · 3) Other PC/mobile: same login → Cloud files → Load into desk.</p>
+        <div id="loadBannerHome" class="small muted" style="margin-top:8px"></div></div>
+        <div class="panel">
+          <h3>Load Excel on this device</h3>
+          <div class="drop" id="homeDrop">Drop DailyMIS.xlsx here or click to choose<br><span class="small">Works offline on this PC/phone. For other devices use Cloud files after upload.</span></div>
+          <input type="file" id="homeFile" class="hidden" accept=".xlsx,.xls,.csv,.json">
+        </div>
         <div class="panel"><h3>Quick actions</h3>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
-            <button class="btn btn-g" style="width:auto" onclick="go('files')">Cloud files</button>
+            <button class="btn btn-g" style="width:auto" onclick="go('files')">Cloud files (multi-PC)</button>
             <button class="btn btn-gh" style="width:auto" onclick="go('dailymis')">Daily MIS</button>
             <button class="btn btn-gh" style="width:auto" onclick="go('nca')">NCA</button>
             <button class="btn btn-gh" style="width:auto" onclick="go('incentives')">Incentives</button>
@@ -233,9 +239,12 @@ td.n,th.n{text-align:right}
       </section>
 
       <section id="v-files" class="view hidden">
+        <div id="loadBanner" class="panel hidden" style="border-color:var(--g);margin-bottom:10px"></div>
         <div class="panel">
           <h3>Cloud file library (shared all PCs)</h3>
-          <p class="muted small">Upload DailyMIS.xlsx, margin PDF/JSON here. Other PCs download or <b>Load into desk</b>.</p>
+          <p class="muted small"><b>This PC:</b> Upload to cloud <i>or</i> Load local file into desk.<br>
+          <b>Other PC / mobile:</b> Login same site → Settings keys → Cloud files → <b>Load into desk</b> on the Excel row.<br>
+          Data is not automatic until you press Load into desk on that device.</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
             <select id="fCat" style="padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t)">
               <option value="dailymis">DailyMIS workbook</option>
@@ -283,11 +292,14 @@ td.n,th.n{text-align:right}
 
       <section id="v-settings" class="view hidden">
         <div class="panel">
-          <h3>Supabase</h3>
-          <div class="field"><label>Project URL</label><input id="cfgUrl"></div>
-          <div class="field"><label>Publishable key</label><input id="cfgKey"></div>
-          <button class="btn btn-g" style="width:auto" id="cfgSave">Save & connect</button>
-          <p class="small muted" id="cfgStat" style="margin-top:8px"></p>
+          <h3>Connection</h3>
+          <p class="small muted" id="cfgStat">Loading config…</p>
+          <div id="adminCfgBox" class="hidden">
+            <p class="small muted">Admin only — for local test. Production: edit <code>config.json</code> on GitHub once.</p>
+            <div class="field"><label>Project URL</label><input id="cfgUrl"></div>
+            <div class="field"><label>Publishable key</label><input id="cfgKey"></div>
+            <button class="btn btn-g" style="width:auto" id="cfgSave">Save local override</button>
+          </div>
         </div>
         <div class="panel">
           <h3>Create dealer user</h3>
@@ -308,17 +320,43 @@ td.n,th.n{text-align:right}
 <script>
 const SLABS=[{name:'Slab 0',min:0,lbl:'Base'},{name:'Slab 1',min:5e4,lbl:'T1'},{name:'Slab 2',min:1e5,lbl:'T2'},{name:'Slab 3',min:2e5,lbl:'T3'},{name:'Slab 4',min:35e4,lbl:'T4'},{name:'Slab 5',min:5e5,lbl:'Top'}];
 const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const S={user:null,sb:null,daily:[],hold:[],mtf:[],nca:[],ncaCall:[],fno:[],mf:[],mapping:[],margin:[],calls:[]};
+const S={user:null,sb:null,daily:[],hold:[],mtf:[],nca:[],ncaCall:[],fno:[],mf:[],mapping:[],margin:[],calls:[],cfgReady:false};
+/* Shared config: loaded from config.json on GitHub (admin sets once) — dealers never enter keys */
+let APP_CFG = { supabaseUrl: '', supabaseKey: '' };
+async function loadAppConfig(){
+  // 1) same-origin config.json (recommended)
+  try {
+    const r = await fetch('config.json', { cache: 'no-store' });
+    if(r.ok){
+      const j = await r.json();
+      if(j.supabaseUrl && j.supabaseKey && !String(j.supabaseKey).includes('YOUR_KEY')){
+        APP_CFG.supabaseUrl = String(j.supabaseUrl).replace(/\/$/,'');
+        APP_CFG.supabaseKey = String(j.supabaseKey).trim();
+        S.cfgReady = true;
+        return APP_CFG;
+      }
+    }
+  } catch(e){ console.warn('config.json', e); }
+  // 2) localStorage (admin only fallback)
+  const url = LS.get('bd_url','');
+  const key = LS.get('bd_key','');
+  if(url && key){
+    APP_CFG = { supabaseUrl: url, supabaseKey: key };
+    S.cfgReady = true;
+  }
+  return APP_CFG;
+}
+
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const inr=n=>{n=Number(n)||0;return '₹'+n.toLocaleString('en-IN',{maximumFractionDigits:0})};
 const toast=m=>{const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)};
 async function sha(t){const b=new TextEncoder().encode(t);const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 
-function cfg(){return{url:LS.get('bd_url',''),key:LS.get('bd_key','')}}
+function cfg(){return{url: APP_CFG.supabaseUrl || LS.get('bd_url',''), key: APP_CFG.supabaseKey || LS.get('bd_key','')}}
 function initSb(){
   const {url,key}=cfg();
-  if(!url||!key){setConn(false,'No keys');return null}
-  try{S.sb=window.supabase.createClient(url,key);setConn(true,'Connected');return S.sb}catch(e){setConn(false,'Bad keys');return null}
+  if(!url||!key||String(key).includes('YOUR_KEY')){setConn(false,'Config missing');return null}
+  try{S.sb=window.supabase.createClient(url,key);setConn(true,'Live');return S.sb}catch(e){setConn(false,'Bad config');return null}
 }
 function setConn(ok,tx){const el=document.getElementById('connPill');el.className='pill '+(ok?'ok':'bad');el.textContent=tx||(ok?'Connected':'Offline')}
 
@@ -373,6 +411,7 @@ async function doSetup(){
     }catch(e){console.warn(e)}
   }
   enter({adid,name,role:'admin'});
+  alert('Admin created.\n\nIMPORTANT for all dealers/PCs:\n1. Edit config.json on GitHub\n2. Set supabaseUrl + supabaseKey (publishable)\n3. Commit/upload next to index.html\n\nDealers only need ID + password after that.');
 }
 async function doReset(){
   const err=document.getElementById('resetErr');
@@ -412,52 +451,176 @@ function enter(user){
   S.user=user;LS.set('bd_session',user);
   document.getElementById('login').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
-  document.getElementById('userLbl').textContent=(user.role||'')+': '+user.name;
-  initSb();loadCalls();refreshHome();
+  document.getElementById('userLbl').textContent=(user.role||'')+': '+(user.name||user.adid);
+  initSb();
+  loadCalls();
+  refreshHome();
+  // Seamless: auto-load newest DailyMIS from cloud for every dealer/device
+  autoLoadLatestCloud();
+}
+async function autoLoadLatestCloud(){
+  const sb = S.sb || initSb();
+  if(!sb){
+    setLoadStatus('Admin must publish config.json with Supabase keys on GitHub', true);
+    return;
+  }
+  setLoadStatus('Fetching latest desk data…');
+  try {
+    const {data, error} = await sb.from('desk_files')
+      .select('*')
+      .in('category', ['dailymis','DailyMIS','daily'])
+      .order('created_at', {ascending:false})
+      .limit(5);
+    if(error){ setLoadStatus('Cloud list: '+error.message, true); return; }
+    const file = (data||[]).find(f => /\.(xlsx|xls|csv)$/i.test(f.name)) || (data||[])[0];
+    if(!file){
+      setLoadStatus('No workbook in cloud yet — admin: Cloud files → Upload DailyMIS.xlsx');
+      return;
+    }
+    setLoadStatus('Loading '+file.name+' for all users…');
+    const {data: blob, error: e2} = await sb.storage.from('desk-files').download(file.storage_path);
+    if(e2){ setLoadStatus('Download failed: '+e2.message, true); return; }
+    const buf = await blob.arrayBuffer();
+    if(/\.json$/i.test(file.name)) loadMarginJson(new TextDecoder().decode(buf));
+    else await loadWorkbook(buf, file.name);
+  } catch(e) {
+    setLoadStatus('Auto-load: '+e.message, true);
+  }
 }
 
+
 /* ---- Parse multi-sheet workbook ---- */
-function sheetRows(wb,name){
-  const s=wb.Sheets[name];if(!s)return[];
-  return XLSX.utils.sheet_to_json(s,{defval:''});
+function sheetRows(wb, name){
+  if(!name || !wb.Sheets[name]) return [];
+  try {
+    return XLSX.utils.sheet_to_json(wb.Sheets[name], {defval:'', raw:false});
+  } catch(e) {
+    console.warn('sheet fail', name, e);
+    return [];
+  }
 }
-function loadWorkbook(buf){
-  const wb=XLSX.read(new Uint8Array(buf),{type:'array',cellDates:true});
-  const names=wb.SheetNames;
-  const find=k=>names.find(n=>n.toLowerCase().replace(/\s/g,'')===k)||names.find(n=>n.toLowerCase().includes(k));
-  S.daily=sheetRows(wb,find('dailymis')||find('daily')||'Daily MIS');
-  S.hold=sheetRows(wb,find('holding')||'Holding');
-  S.mtf=sheetRows(wb,find('mtf')||'MTF');
-  S.nca=sheetRows(wb,find('nca')||'NCA');
-  // avoid loading full 138k into heavy UI at once — keep all but paginate
-  const ncc=names.find(n=>/nca\s*call/i.test(n));
-  S.ncaCall=ncc?sheetRows(wb,ncc):[];
-  S.fno=sheetRows(wb,find('fno')||'FnO');
-  S.mf=sheetRows(wb,find('mf')||'MF');
-  S.mapping=sheetRows(wb,find('mapping')||'Mapping');
-  // normalize daily fields
-  S.daily=S.daily.map(r=>({
-    ...r,
-    ClientID:r.ClientID||r.ClientId||'',
-    TotalBrkg:Number(r.TotalBrkg??r['Total Brkg']??0)||0,
-    TotalVol:Number(r.TotalVol??r.TotalVolume??r['Total Volume']??0)||0,
-    Product:String(r.Product??''),
-    Branch:String(r.Branch??r.Br??''),
-    Mapping:String(r.Mapping??''),
-    dtform:r.dtform?String(r.dtform).slice(0,10):''
-  }));
-  updateDataPill();refreshHome();toast('Workbook loaded: MIS '+S.daily.length+' · Hold '+S.hold.length+' · NCA '+S.nca.length);
+function pickSheet(names, ...cands){
+  for(const c of cands){
+    const hit = names.find(n => n === c) ||
+      names.find(n => n.toLowerCase().replace(/\s+/g,'') === c.toLowerCase().replace(/\s+/g,'')) ||
+      names.find(n => n.toLowerCase().includes(c.toLowerCase()));
+    if(hit) return hit;
+  }
+  return null;
+}
+function normDaily(rows){
+  return (rows||[]).map(r => {
+    const id = String(r.ClientID ?? r.ClientId ?? r['Client ID'] ?? '').trim();
+    const brkg = Number(String(r.TotalBrkg ?? r['Total Brkg'] ?? r.Brokerage ?? 0).replace(/,/g,'')) || 0;
+    const vol = Number(String(r.TotalVol ?? r.TotalVolume ?? r['Total Volume'] ?? 0).replace(/,/g,'')) || 0;
+    let dt = r.dtform ?? r.Date ?? r.TradeDate ?? '';
+    if(dt && typeof dt === 'object' && dt.toISOString) dt = dt.toISOString().slice(0,10);
+    else dt = String(dt).slice(0,10);
+    return {
+      ...r,
+      ClientID: id,
+      TotalBrkg: brkg,
+      TotalVol: vol,
+      Product: String(r.Product ?? '').trim(),
+      Branch: String(r.Branch ?? r.Br ?? '').trim(),
+      Mapping: String(r.Mapping ?? '').trim(),
+      dtform: dt
+    };
+  }).filter(r => r.ClientID);
+}
+function setLoadStatus(msg, isErr){
+  const el = document.getElementById('fStat');
+  if(el){ el.textContent = msg; el.style.color = isErr ? 'var(--rd)' : 'var(--m)'; }
+  const el2 = document.getElementById('loadBanner');
+  if(el2){ el2.textContent = msg; el2.classList.toggle('hidden', !msg); }
+  const el3 = document.getElementById('loadBannerHome');
+  if(el3) el3.textContent = msg || '';
+  console.log('[load]', msg);
+}
+async function loadWorkbook(buf, fileName){
+  setLoadStatus('Parsing workbook' + (fileName ? ' '+fileName : '') + '… (large files can take 30–90s)');
+  await new Promise(r => setTimeout(r, 30)); // allow UI paint
+  let wb;
+  try {
+    wb = XLSX.read(new Uint8Array(buf), {type:'array', cellDates:true, dense:false});
+  } catch(e) {
+    setLoadStatus('Excel parse failed: ' + e.message, true);
+    toast('Excel parse failed');
+    throw e;
+  }
+  const names = wb.SheetNames || [];
+  setLoadStatus('Sheets found: ' + names.join(', '));
+  await new Promise(r => setTimeout(r, 20));
+
+  const sDaily = pickSheet(names, 'Daily MIS', 'DailyMIS', 'daily');
+  const sHold  = pickSheet(names, 'Holding', 'Holdings', 'holding');
+  const sMtf   = pickSheet(names, 'MTF', 'mtf');
+  const sNca   = pickSheet(names, 'NCA');
+  const sNcc   = names.find(n => /nca\s*call/i.test(n)) || null;
+  const sFno   = pickSheet(names, 'FnO', 'FNO', 'F&O');
+  const sMf    = pickSheet(names, 'MF');
+  const sMap   = pickSheet(names, 'Mapping');
+
+  // Load critical sheets first
+  try {
+    S.daily = normDaily(sheetRows(wb, sDaily));
+    setLoadStatus('Daily MIS: ' + S.daily.length.toLocaleString('en-IN') + ' rows');
+  } catch(e) {
+    setLoadStatus('Daily MIS failed: ' + e.message, true);
+    S.daily = [];
+  }
+  await new Promise(r => setTimeout(r, 10));
+
+  try { S.hold = sheetRows(wb, sHold); } catch(e){ S.hold = []; }
+  try { S.mtf = sheetRows(wb, sMtf); } catch(e){ S.mtf = []; }
+  try { S.mapping = sheetRows(wb, sMap); } catch(e){ S.mapping = []; }
+  try { S.fno = sheetRows(wb, sFno); } catch(e){ S.fno = []; }
+  try { S.mf = sheetRows(wb, sMf); } catch(e){ S.mf = []; }
+
+  // NCA can be 100k+ — load but warn
+  try {
+    if(sNca){
+      setLoadStatus('Loading NCA (may be large)…');
+      await new Promise(r => setTimeout(r, 10));
+      S.nca = sheetRows(wb, sNca);
+    } else S.nca = [];
+  } catch(e) {
+    S.nca = [];
+    setLoadStatus('NCA skipped (too large or error): ' + e.message, true);
+  }
+  try { S.ncaCall = sNcc ? sheetRows(wb, sNcc) : []; } catch(e){ S.ncaCall = []; }
+
+  // persist lightweight summary in sessionStorage (not full data — too big)
+  try {
+    sessionStorage.setItem('bd_loaded_at', new Date().toISOString());
+    sessionStorage.setItem('bd_loaded_file', fileName || '');
+    sessionStorage.setItem('bd_counts', JSON.stringify({
+      daily:S.daily.length, hold:S.hold.length, mtf:S.mtf.length,
+      nca:S.nca.length, ncaCall:S.ncaCall.length, fno:S.fno.length
+    }));
+  } catch(e){}
+
+  updateDataPill();
+  refreshHome();
+  const msg = `Loaded ${fileName||'workbook'}: MIS ${S.daily.length.toLocaleString('en-IN')} · Hold ${S.hold.length.toLocaleString('en-IN')} · MTF ${S.mtf.length.toLocaleString('en-IN')} · NCA ${S.nca.length.toLocaleString('en-IN')}`;
+  setLoadStatus(msg);
+  toast(S.daily.length ? 'Data ready' : 'No Daily MIS rows found — check sheet name');
+  if(S.daily.length) go('dashboard');
+  return msg;
 }
 function loadMarginJson(text){
   try{
-    const j=JSON.parse(text);
-    S.margin=j.rows||j||[];
-    toast('Margin JSON: '+S.margin.length+' symbols');
-  }catch(e){toast('Invalid JSON')}
+    const j = JSON.parse(text);
+    S.margin = j.rows || (Array.isArray(j) ? j : []);
+    toast('Margin JSON: ' + S.margin.length + ' symbols');
+    setLoadStatus('Margin symbols: ' + S.margin.length);
+  }catch(e){ toast('Invalid JSON'); setLoadStatus('JSON error: '+e.message, true); }
 }
 function updateDataPill(){
-  document.getElementById('dataPill').textContent=S.daily.length? (S.daily.length.toLocaleString('en-IN')+' MIS rows'):'No data';
-  document.getElementById('memInfo').textContent=`MIS ${S.daily.length} · Hold ${S.hold.length} · MTF ${S.mtf.length} · NCA ${S.nca.length} · Calls ${S.ncaCall.length} · Margin ${S.margin.length}`;
+  const el = document.getElementById('dataPill');
+  if(el) el.textContent = S.daily.length ? (S.daily.length.toLocaleString('en-IN') + ' MIS') : 'No data';
+  const mi = document.getElementById('memInfo');
+  if(mi) mi.textContent = `MIS ${S.daily.length} · Hold ${S.hold.length} · MTF ${S.mtf.length} · NCA ${S.nca.length} · Calls sheet ${S.ncaCall.length} · Margin ${S.margin.length}`;
 }
 
 /* ---- Aggregations ---- */
@@ -695,54 +858,105 @@ function renderPledge(){
 
 /* ---- Cloud files ---- */
 async function refreshFiles(){
-  const body=document.getElementById('fBody');
-  const sb=S.sb||initSb();
-  if(!sb){body.innerHTML='<tr><td colspan="6" class="muted">Connect Supabase in Settings</td></tr>';return}
-  const {data,error}=await sb.from('desk_files').select('*').order('created_at',{ascending:false}).limit(100);
-  if(error){body.innerHTML=`<tr><td colspan="6" class="muted">${esc(error.message)} — run sql/schema.sql</td></tr>`;return}
-  if(!data?.length){body.innerHTML='<tr><td colspan="6" class="muted">No files yet</td></tr>';return}
-  body.innerHTML=data.map(f=>`<tr>
-    <td class="small">${esc(new Date(f.created_at).toLocaleString('en-IN'))}</td>
-    <td>${esc(f.name)}</td><td><span class="pill">${esc(f.category)}</span></td>
-    <td class="n">${Math.round((f.size_bytes||0)/1024)} KB</td><td class="small">${esc(f.uploaded_by)}</td>
-    <td style="white-space:nowrap">
-      <button class="btn-mini" data-dl="${esc(f.storage_path)}" data-nm="${esc(f.name)}">Download</button>
-      <button class="btn-mini" data-ld="${esc(f.storage_path)}" data-nm="${esc(f.name)}" data-cat="${esc(f.category)}">Load into desk</button>
-    </td></tr>`).join('');
-}
-async function uploadCloud(files){
-  const sb=S.sb||initSb();if(!sb){toast('Connect Supabase');return}
-  const cat=document.getElementById('fCat').value;
-  const note=document.getElementById('fNote').value;
-  const st=document.getElementById('fStat');
-  for(const file of files){
-    st.textContent='Uploading '+file.name+'…';
-    const path=cat+'/'+Date.now()+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-    const {error:e1}=await sb.storage.from('desk-files').upload(path,file,{upsert:false});
-    if(e1){st.textContent=e1.message;toast(e1.message);return}
-    await sb.from('desk_files').insert({name:file.name,category:cat,size_bytes:file.size,storage_path:path,uploaded_by:S.user?.adid||'',note,mime:file.type||''});
+  const body = document.getElementById('fBody');
+  const sb = S.sb || initSb();
+  if(!sb){
+    body.innerHTML = '<tr><td colspan="6" class="muted">Connect Supabase in Settings (URL + publishable key). Required for multi-PC.</td></tr>';
+    return;
   }
-  st.textContent='Uploaded';toast('Uploaded');refreshFiles();
+  try {
+    const {data, error} = await sb.from('desk_files').select('*').order('created_at', {ascending:false}).limit(100);
+    if(error){
+      body.innerHTML = `<tr><td colspan="6" class="muted">DB error: ${esc(error.message)}. Run sql/schema.sql in Supabase.</td></tr>`;
+      return;
+    }
+    if(!data?.length){
+      body.innerHTML = '<tr><td colspan="6" class="muted">No cloud files. Upload DailyMIS.xlsx from any PC.</td></tr>';
+      return;
+    }
+    body.innerHTML = data.map(f => `<tr>
+      <td class="small">${esc(new Date(f.created_at).toLocaleString('en-IN'))}</td>
+      <td>${esc(f.name)}</td>
+      <td><span class="pill">${esc(f.category)}</span></td>
+      <td class="n">${Math.round((f.size_bytes||0)/1024)} KB</td>
+      <td class="small">${esc(f.uploaded_by)}</td>
+      <td style="white-space:nowrap">
+        <button type="button" class="btn-mini" data-dl="${esc(f.storage_path)}" data-nm="${esc(f.name)}">Download</button>
+        <button type="button" class="btn-mini btn-load" data-ld="${esc(f.storage_path)}" data-nm="${esc(f.name)}" data-cat="${esc(f.category)}">Load into desk</button>
+      </td></tr>`).join('');
+  } catch(e) {
+    body.innerHTML = `<tr><td colspan="6" class="muted">${esc(e.message)}</td></tr>`;
+  }
 }
-async function downloadCloud(path,name){
-  const sb=S.sb||initSb();const {data,error}=await sb.storage.from('desk-files').download(path);
-  if(error){toast(error.message);return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click();
+async function uploadCloud(files, alsoLoad){
+  const sb = S.sb || initSb();
+  if(!sb){ toast('Connect Supabase in Settings first'); setLoadStatus('No Supabase — multi-PC will not work', true); return; }
+  const cat = document.getElementById('fCat')?.value || 'dailymis';
+  const note = document.getElementById('fNote')?.value || '';
+  for(const file of files){
+    setLoadStatus('Uploading ' + file.name + ' (' + Math.round(file.size/1024/1024) + ' MB)…');
+    const path = cat + '/' + Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const {error: e1} = await sb.storage.from('desk-files').upload(path, file, {
+      upsert: true,
+      contentType: file.type || 'application/octet-stream'
+    });
+    if(e1){
+      setLoadStatus('Upload failed: ' + e1.message, true);
+      toast('Upload failed: ' + e1.message);
+      return;
+    }
+    const {error: e2} = await sb.from('desk_files').insert({
+      name: file.name, category: cat, size_bytes: file.size,
+      storage_path: path, uploaded_by: S.user?.adid || '', note,
+      mime: file.type || ''
+    });
+    if(e2) console.warn('meta', e2);
+    setLoadStatus('Uploaded ' + file.name + ' to cloud');
+    if(alsoLoad){
+      if(/\.json$/i.test(file.name)) loadMarginJson(await file.text());
+      else if(/\.(xlsx|xls|csv)$/i.test(file.name)) {
+        const buf = await file.arrayBuffer();
+        await loadWorkbook(buf, file.name);
+      }
+    }
+  }
+  toast('Cloud upload done');
+  refreshFiles();
 }
-async function loadCloud(path,name,cat){
-  const sb=S.sb||initSb();const st=document.getElementById('fStat');
-  st.textContent='Loading '+name+'…';
-  const {data,error}=await sb.storage.from('desk-files').download(path);
-  if(error){toast(error.message);return}
-  const buf=await data.arrayBuffer();
-  if(/\.json$/i.test(name)||cat==='margin'&&/\.json$/i.test(name)){
-    loadMarginJson(new TextDecoder().decode(buf));
-  }else if(/\.xlsx|\.xls|\.csv/i.test(name)){
-    loadWorkbook(buf);
-  }else if(/\.pdf$/i.test(name)){
-    toast('PDF stored — use margin JSON for pledge calc (sample_margin.json or export from PDF)');
-  }else toast('Loaded file (type not auto-parsed)');
-  st.textContent='Loaded '+name;go('home');
+async function downloadCloud(path, name){
+  const sb = S.sb || initSb();
+  if(!sb) return;
+  setLoadStatus('Downloading ' + name + '…');
+  const {data, error} = await sb.storage.from('desk-files').download(path);
+  if(error){ toast(error.message); setLoadStatus(error.message, true); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data);
+  a.download = name;
+  a.click();
+  setLoadStatus('Download started: ' + name);
+}
+async function loadCloud(path, name, cat){
+  const sb = S.sb || initSb();
+  if(!sb){ toast('Connect Supabase'); return; }
+  setLoadStatus('Downloading ' + name + ' into this device…');
+  const {data, error} = await sb.storage.from('desk-files').download(path);
+  if(error){
+    setLoadStatus('Download failed: ' + error.message, true);
+    toast(error.message);
+    return;
+  }
+  const buf = await data.arrayBuffer();
+  if(/\.json$/i.test(name) || cat === 'margin'){
+    try { loadMarginJson(new TextDecoder().decode(buf)); }
+    catch(e){ setLoadStatus(e.message, true); }
+  } else if(/\.(xlsx|xls|csv)$/i.test(name) || cat === 'dailymis'){
+    await loadWorkbook(buf, name);
+  } else if(/\.pdf$/i.test(name)){
+    setLoadStatus('PDF kept in cloud. For pledge, upload margin JSON.');
+    toast('PDF available via Download');
+  } else {
+    setLoadStatus('File type not auto-parsed: ' + name);
+  }
 }
 
 /* ---- Calls ---- */
@@ -791,8 +1005,17 @@ function go(v){
     if(v==='files')refreshFiles();
     if(v==='calls')renderCalls();
     if(v==='settings'){
-      document.getElementById('cfgUrl').value=cfg().url;
-      document.getElementById('cfgKey').value=cfg().key;
+      const isAdmin = (S.user?.role === 'admin');
+      const box = document.getElementById('adminCfgBox');
+      if(box) box.classList.toggle('hidden', !isAdmin);
+      const u = document.getElementById('cfgUrl');
+      const k = document.getElementById('cfgKey');
+      if(u) u.value = cfg().url;
+      if(k) k.value = cfg().key;
+      const st = document.getElementById('cfgStat');
+      if(st) st.textContent = S.cfgReady || cfg().url
+        ? ('Connected to ' + (cfg().url||'') + (isAdmin ? ' · admin can override locally' : ' · keys from admin config'))
+        : 'Not configured — admin must set config.json on GitHub';
       updateDataPill();
     }
   }catch(e){console.error(e);toast('Render error: '+e.message)}
@@ -815,13 +1038,42 @@ document.getElementById('ncaSt').onchange=()=>renderNca();
 document.querySelectorAll('[data-gt]').forEach(t=>t.onclick=()=>{document.querySelectorAll('[data-gt]').forEach(x=>x.classList.remove('on'));t.classList.add('on');renderGrowth()});
 document.getElementById('slabGo').onclick=renderInc;
 document.getElementById('fUp').onclick=()=>document.getElementById('fIn').click();
-document.getElementById('fIn').onchange=e=>{if(e.target.files?.length)uploadCloud(e.target.files);e.target.value=''};
+document.getElementById('fIn').onchange=async e=>{
+  if(e.target.files?.length) await uploadCloud([...e.target.files], true); // upload + load this PC
+  e.target.value='';
+};
 document.getElementById('fLocal').onclick=()=>document.getElementById('fLocalIn').click();
+function handleLocalFile(f){
+  if(!f) return;
+  return (async () => {
+    try {
+      if(/\.json$/i.test(f.name)) loadMarginJson(await f.text());
+      else await loadWorkbook(await f.arrayBuffer(), f.name);
+    } catch(err) {
+      setLoadStatus('Load error: ' + err.message, true);
+      toast('Load error: ' + err.message);
+    }
+  })();
+}
+const homeDrop = document.getElementById('homeDrop');
+const homeFile = document.getElementById('homeFile');
+if(homeDrop && homeFile){
+  homeDrop.onclick = () => homeFile.click();
+  homeDrop.ondragover = e => { e.preventDefault(); homeDrop.style.borderColor = 'var(--g)'; };
+  homeDrop.ondragleave = () => { homeDrop.style.borderColor = ''; };
+  homeDrop.ondrop = e => { e.preventDefault(); homeDrop.style.borderColor = ''; const f=e.dataTransfer.files?.[0]; handleLocalFile(f); };
+  homeFile.onchange = e => { handleLocalFile(e.target.files?.[0]); e.target.value=''; };
+}
+
 document.getElementById('fLocalIn').onchange=async e=>{
-  const f=e.target.files?.[0];if(!f)return;
-  const buf=await f.arrayBuffer();
-  if(/\.json$/i.test(f.name))loadMarginJson(new TextDecoder().decode(buf));
-  else loadWorkbook(buf);
+  const f=e.target.files?.[0]; if(!f) return;
+  try {
+    if(/\.json$/i.test(f.name)) loadMarginJson(await f.text());
+    else await loadWorkbook(await f.arrayBuffer(), f.name);
+  } catch(err) {
+    setLoadStatus('Load error: ' + err.message, true);
+    toast('Load error');
+  }
   e.target.value='';
 };
 document.addEventListener('click',e=>{
@@ -857,23 +1109,30 @@ document.getElementById('r4').onclick=()=>csv('nca_sample.csv',S.nca.slice(0,500
 document.getElementById('r5').onclick=()=>csv('calls.csv',(S.calls||[]).map(c=>({date:c.call_date,client:c.client_id,outcome:c.outcome,by:c.by_user,note:c.note})));
 
 // boot
-(function(){
-  const users=LS.get('bd_users',[]);
-  const {url,key}=cfg();
-  if(!users.length && !url){
+(async function(){
+  await loadAppConfig();
+  initSb();
+  const users = LS.get('bd_users',[]);
+  const {url,key} = cfg();
+  const configured = !!(url && key && !String(key).includes('YOUR_KEY'));
+  if(!users.length && !configured){
     document.getElementById('loginForm').classList.add('hidden');
     document.getElementById('setupForm').classList.remove('hidden');
-    document.getElementById('setupHint').textContent='';
-  }else if(!users.length){
-    document.getElementById('setupHint').textContent='No local users — open first-time setup if admin not in Supabase yet.';
-    // still allow setup
-    const b=document.createElement('button');b.className='btn btn-gh';b.style.width='100%';b.style.marginTop='8px';b.textContent='First-time setup';
-    b.onclick=()=>{document.getElementById('loginForm').classList.add('hidden');document.getElementById('setupForm').classList.remove('hidden');
-      document.getElementById('surl').value=url;document.getElementById('skey').value=key};
+  } else if(!users.length){
+    document.getElementById('setupHint').textContent = 'Use your Admin/Dealer ID. First-time admin: use setup once, then add dealers in Settings.';
+    const b=document.createElement('button');
+    b.className='btn btn-gh'; b.style.cssText='width:100%;margin-top:8px';
+    b.textContent='Admin first-time setup';
+    b.onclick=()=>{
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('setupForm').classList.remove('hidden');
+      document.getElementById('surl').value=url||'';
+      document.getElementById('skey').value=key||'';
+    };
     document.getElementById('loginForm').appendChild(b);
   }
-  const sess=LS.get('bd_session',null);
-  if(sess?.adid)enter(sess);
+  const sess = LS.get('bd_session', null);
+  if(sess?.adid) enter(sess);
 })();
 </script>
 </body>
