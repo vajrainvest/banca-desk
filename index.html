@@ -8,61 +8,180 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#0f0a1a;--p:#1a1228;--p2:#241833;--bd:#3d2a55;--t:#f3eef8;--m:#a894c0;--g:#d4a84b;--gn:#2ecc71;--rd:#e74c3c;--r:14px}
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+:root{
+  --maroon-900:#2a1050;
+  --maroon-700:#4a1d8f;
+  --maroon-600:#5b2aa8;
+  --gold-500:#c9a24b;
+  --gold-300:#e3c988;
+  --paper:#f6f2fc;
+  --paper-dim:#ece4f8;
+  --ink-900:#1d1233;
+  --ink-600:#54486e;
+  --ink-400:#8a7fa3;
+  --line:#e0d6f0;
+  --good:#1f7a4d;
+  --bad:#b3392c;
+  --card-shadow:0 1px 2px rgba(29,18,51,.06), 0 8px 24px -12px rgba(42,16,80,.18);
+  --radius:14px;
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--t);min-height:100vh;line-height:1.45}
-.hidden{display:none!important}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:linear-gradient(180deg,#e9eefa 0,#f6f2fc 220px);
+  color:var(--ink-900);
+  min-height:100vh;
+  line-height:1.45;
+}
+h1,h2,h3,.display{font-family:'Fraunces',Georgia,serif;color:var(--maroon-900)}
+::selection{background:var(--gold-300)}
 button,input,select,textarea{font:inherit}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:10px;border:1px solid transparent;cursor:pointer;font-weight:600}
-.btn-g{background:linear-gradient(135deg,#d4a84b,#b8892e);color:#1a1008}
-.btn-gh{background:transparent;border-color:var(--bd);color:var(--t)}
-.btn-gh:hover{border-color:var(--g);color:var(--g)}
-.btn-mini{padding:4px 10px;font-size:.75rem;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--t);cursor:pointer}
-.btn-mini:hover{border-color:var(--g);color:var(--g)}
-#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 20% 20%,#3d1f6b55,transparent 50%),var(--bg)}
-.card{width:100%;max-width:420px;background:var(--p);border:1px solid var(--bd);border-radius:20px;padding:28px;box-shadow:0 16px 48px #0006}
-.card h1{font-size:1.5rem;background:linear-gradient(90deg,var(--g),#f0d78c);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px}
-.field{margin-bottom:12px}
-.field label{display:block;font-size:.78rem;color:var(--m);margin-bottom:5px}
-.field input,.field select,textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--p2);color:var(--t)}
-.err{color:var(--rd);font-size:.85rem;min-height:1.2em;margin-top:8px}
-.muted{color:var(--m)}.small{font-size:.85rem}
-#app{display:flex;min-height:100vh}
-.side{width:230px;background:var(--p);border-right:1px solid var(--bd);padding:16px 12px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
-.brand{font-weight:800;color:var(--g);padding:8px 10px 14px;font-size:1.1rem}
-.nav{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;color:var(--m);cursor:pointer;border:0;background:0;text-align:left;width:100%;font-weight:500}
-.nav:hover,.nav.on{background:#c9a24b22;color:var(--g)}
-.side-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--bd);font-size:.8rem;color:var(--m)}
+.hidden{display:none!important}
+.muted{color:var(--ink-600)}
+.small{font-size:12.5px}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  font-size:12px;font-weight:600;letter-spacing:.02em;
+  background:#f0eaf8;color:var(--maroon-700);border:1px solid var(--line);
+}
+.pill.ok,.pill.good{background:#e7f4ec;color:var(--good);border-color:#cfe8d9}
+.pill.bad{background:#faeae7;color:var(--bad);border-color:#f0d0ca}
+.pill.gold{background:#f7edd6;color:#8a6a1c;border-color:#ead9a8}
+
+/* Login — same as offline */
+#login{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(201,162,75,.20), transparent 60%),
+    radial-gradient(900px 500px at 105% 10%, rgba(91,42,168,.35), transparent 55%),
+    linear-gradient(180deg,var(--maroon-900),#1c0a38 70%);
+}
+.card{
+  width:100%;max-width:420px;background:var(--paper);border-radius:20px;
+  padding:34px 30px 28px;box-shadow:0 30px 60px -20px rgba(0,0,0,.55);
+  border:1px solid rgba(255,255,255,.08);position:relative;overflow:hidden;
+}
+.card::before{
+  content:"";position:absolute;top:-60px;right:-60px;width:180px;height:180px;
+  border-radius:50%;background:radial-gradient(circle,var(--gold-300),transparent 70%);opacity:.45;
+}
+.card h1{
+  font-family:'Fraunces',serif;font-size:1.65rem;text-align:center;margin-bottom:4px;
+  background:linear-gradient(90deg,var(--maroon-700),var(--gold-500));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;position:relative;z-index:1;
+}
+.card > p{text-align:center;position:relative;z-index:1}
+.field{margin-bottom:12px;position:relative;z-index:1}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--ink-600);margin-bottom:5px}
+.field input,.field select,textarea{
+  width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);
+  background:#fff;color:var(--ink-900);
+}
+.field input:focus,textarea:focus{outline:none;border-color:var(--maroon-600);box-shadow:0 0 0 3px rgba(91,42,168,.12)}
+.err{color:var(--bad);font-size:.85rem;min-height:1.2em;margin-top:8px;position:relative;z-index:1}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:10px 16px;border-radius:10px;border:1px solid transparent;cursor:pointer;font-weight:600;
+}
+.btn-g,.btn-primary{
+  background:linear-gradient(135deg,var(--gold-500),#b8892e);color:#2a1050;border-color:transparent;
+}
+.btn-g:hover{filter:brightness(1.05)}
+.btn-gh{
+  background:#fff;border:1px solid var(--line);color:var(--maroon-700);
+}
+.btn-gh:hover{border-color:var(--maroon-600);background:var(--paper-dim)}
+.btn-mini{
+  padding:4px 10px;font-size:12px;border-radius:8px;border:1px solid var(--line);
+  background:#fff;color:var(--maroon-700);cursor:pointer;font-weight:600;
+}
+.btn-mini:hover{border-color:var(--gold-500);color:#8a6a1c}
+
+/* App shell — top nav like offline */
+#app{display:flex;flex-direction:column;min-height:100vh}
+.side{
+  position:sticky;top:0;z-index:60;
+  display:flex;flex-direction:row;align-items:center;gap:3px;flex-wrap:wrap;
+  padding:8px 16px;min-height:62px;
+  background:linear-gradient(90deg,#1c0a38,#4a1d8f);
+  border-bottom:3px solid var(--gold-500);
+  box-shadow:0 8px 20px -12px rgba(8,21,58,.7);
+  overflow-x:auto;
+}
+.brand{
+  font-family:'Fraunces',serif;font-weight:700;font-size:17px;color:#fff;
+  margin-right:14px;white-space:nowrap;flex:none;
+}
+.nav{
+  flex:none;white-space:nowrap;margin:0;padding:8px 11px;border-radius:999px;
+  font-size:12.5px;font-weight:600;color:#d8c9f0;border:0;background:transparent;cursor:pointer;
+}
+.nav:hover{background:rgba(255,255,255,.1);color:#fff}
+.nav.on{background:var(--gold-500);color:#2a1050}
+.side-foot{
+  margin-left:auto;display:flex;align-items:center;gap:10px;color:#d8c9f0;font-size:12px;flex:none;
+}
+.side-foot .btn{padding:6px 12px;font-size:12px}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
-.top{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--bd);background:var(--p);flex-wrap:wrap}
-.top h2{font-size:1.1rem;flex:1}
-.pill{display:inline-flex;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;border:1px solid var(--bd);background:var(--p2)}
-.pill.ok{color:var(--gn);border-color:#2ecc7155}.pill.bad{color:var(--rd)}
-.content{padding:16px 18px 40px;overflow:auto;flex:1}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px}
-.kpi{background:var(--p);border:1px solid var(--bd);border-radius:var(--r);padding:14px}
-.kpi .l{font-size:.72rem;color:var(--m);text-transform:uppercase;letter-spacing:.04em}
-.kpi .v{font-size:1.35rem;font-weight:800;color:var(--g);margin-top:4px}
-.kpi .s{font-size:.78rem;color:var(--m);margin-top:2px}
-.panel{background:var(--p);border:1px solid var(--bd);border-radius:var(--r);padding:16px;margin-bottom:14px}
-.panel h3{font-size:.95rem;margin-bottom:10px}
-table{width:100%;border-collapse:collapse;font-size:.84rem}
-th,td{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left}
-th{color:var(--m);font-size:.72rem;text-transform:uppercase}
+.top{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:18px 26px 8px;background:transparent;
+}
+.top h2{
+  font-family:'Fraunces',serif;font-size:1.35rem;flex:1;color:var(--maroon-900);
+}
+.top h2::after{
+  content:"";display:block;width:46px;height:3px;background:var(--gold-500);margin-top:7px;border-radius:2px;
+}
+.content{padding:8px 26px 60px;overflow:auto;flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{
+  background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;
+  box-shadow:var(--card-shadow);
+}
+.kpi .l{font-size:11px;font-weight:600;color:var(--ink-400);text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:1.35rem;font-weight:700;color:var(--maroon-900);margin-top:4px;font-family:'Fraunces',serif}
+.kpi .s{font-size:12px;color:var(--ink-600);margin-top:2px}
+.panel{
+  background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;
+  margin-bottom:14px;box-shadow:var(--card-shadow);
+}
+.panel h3{font-size:1rem;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--paper-dim);text-align:left}
+th{color:var(--ink-400);font-size:11px;text-transform:uppercase;letter-spacing:.03em;font-weight:600}
 td.n,th.n{text-align:right}
 .scroll{overflow:auto;max-height:440px}
-.drop{border:2px dashed var(--bd);border-radius:var(--r);padding:24px;text-align:center;color:var(--m);cursor:pointer}
-.drop:hover{border-color:var(--g);color:var(--g)}
-.bar-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:.82rem}
-.bar-l{width:100px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--m)}
-.bar-t{flex:1;height:10px;background:var(--p2);border-radius:99px;overflow:hidden}
-.bar-f{height:100%;background:linear-gradient(90deg,var(--g),#e8c56a)}
-.bar-v{width:80px;text-align:right;font-weight:600}
-.toast{position:fixed;bottom:20px;right:20px;background:var(--p);border:1px solid var(--g);padding:12px 16px;border-radius:12px;z-index:9999}
+.drop{
+  border:2px dashed var(--line);border-radius:16px;padding:28px;text-align:center;
+  color:var(--ink-600);cursor:pointer;background:#fff;
+}
+.drop:hover{border-color:var(--gold-500);color:var(--maroon-700);background:#fffcf5}
+.bar-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}
+.bar-l{width:100px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-600)}
+.bar-t{flex:1;height:10px;background:var(--paper-dim);border-radius:99px;overflow:hidden}
+.bar-f{height:100%;background:linear-gradient(90deg,var(--maroon-600),var(--gold-500));border-radius:99px}
+.bar-v{width:80px;text-align:right;font-weight:600;color:var(--maroon-900)}
+.toast{
+  position:fixed;bottom:20px;right:20px;background:#fff;border:1px solid var(--gold-500);
+  color:var(--ink-900);padding:12px 16px;border-radius:12px;z-index:9999;
+  box-shadow:var(--card-shadow);
+}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tab{padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--p2);color:var(--m);cursor:pointer;font-size:.8rem}
-.tab.on{border-color:var(--g);color:var(--g)}
-@media(max-width:800px){#app{flex-direction:column}.side{width:100%;flex-direction:row;flex-wrap:wrap}.brand{width:100%}.nav{flex:1;min-width:90px;justify-content:center}}
+.tab{
+  padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;
+  color:var(--ink-600);cursor:pointer;font-size:12.5px;font-weight:600;
+}
+.tab.on{border-color:transparent;background:var(--gold-500);color:#2a1050}
+@media(max-width:760px){
+  .side{padding:0 12px;min-height:56px}
+  .content,.top{padding-left:12px;padding-right:12px}
+  .brand{font-size:15px;margin-right:8px}
+  .nav{padding:7px 9px;font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -120,7 +239,7 @@ td.n,th.n{text-align:right}
     <button class="nav" data-v="settings">Settings</button>
     <div class="side-foot">
       <div id="userLbl">—</div>
-      <button class="btn btn-gh" style="width:100%;margin-top:8px;padding:8px" id="btnLogout">Logout</button>
+      <button class="btn btn-gh" style="padding:6px 12px;background:transparent;border-color:rgba(255,255,255,.35);color:#fff" id="btnLogout">Logout</button>
     </div>
   </aside>
   <div class="main">
@@ -141,7 +260,8 @@ td.n,th.n{text-align:right}
         </div>
         <div class="panel"><h3>Quick actions</h3>
           <div style="display:flex;flex-wrap:wrap;gap:8px">
-            <button class="btn btn-g" style="width:auto" onclick="go('files')">Cloud files (multi-PC)</button>
+            <button class="btn btn-g" style="width:auto" onclick="go('files')">Cloud files</button>
+            <button class="btn btn-gh" style="width:auto" type="button" id="btnReloadCloud">Reload cloud data</button>
             <button class="btn btn-gh" style="width:auto" onclick="go('dailymis')">Daily MIS</button>
             <button class="btn btn-gh" style="width:auto" onclick="go('nca')">NCA</button>
             <button class="btn btn-gh" style="width:auto" onclick="go('incentives')">Incentives</button>
@@ -461,30 +581,67 @@ function enter(user){
 async function autoLoadLatestCloud(){
   const sb = S.sb || initSb();
   if(!sb){
-    setLoadStatus('Admin must publish config.json with Supabase keys on GitHub', true);
+    setLoadStatus('Admin must put real keys in config.json on GitHub (same folder as index.html)', true);
     return;
   }
-  setLoadStatus('Fetching latest desk data…');
+  setLoadStatus('Fetching latest desk data from cloud…');
   try {
-    const {data, error} = await sb.from('desk_files')
-      .select('*')
-      .in('category', ['dailymis','DailyMIS','daily'])
-      .order('created_at', {ascending:false})
-      .limit(5);
-    if(error){ setLoadStatus('Cloud list: '+error.message, true); return; }
-    const file = (data||[]).find(f => /\.(xlsx|xls|csv)$/i.test(f.name)) || (data||[])[0];
+    // 1) All metadata rows (no category filter — was causing misses)
+    let { data, error } = await sb.from('desk_files').select('*').order('created_at', { ascending: false }).limit(50);
+    if(error){
+      setLoadStatus('desk_files error: ' + error.message + ' — run sql/schema.sql', true);
+      // still try storage list
+      data = [];
+    }
+    let file = (data || []).find(f => /\.(xlsx|xls)$/i.test(f.name || ''))
+      || (data || []).find(f => /\.csv$/i.test(f.name || ''))
+      || null;
+
+    // 2) Fallback: list Storage bucket directly
     if(!file){
-      setLoadStatus('No workbook in cloud yet — admin: Cloud files → Upload DailyMIS.xlsx');
+      setLoadStatus('No rows in desk_files — scanning storage bucket…');
+      const { data: objs, error: e3 } = await sb.storage.from('desk-files').list('', { limit: 100, sortBy: { column: 'created_at', order: 'desc' } });
+      if(e3){
+        setLoadStatus('Storage list failed: ' + e3.message + '. Admin must Upload from Cloud files tab.', true);
+        return;
+      }
+      // list may return folders (category prefixes)
+      const folders = (objs || []).filter(o => !o.id && o.name);
+      let candidates = (objs || []).filter(o => o.id && /\.(xlsx|xls|csv)$/i.test(o.name || ''));
+      for(const folder of folders){
+        const { data: inner } = await sb.storage.from('desk-files').list(folder.name, { limit: 50, sortBy: { column: 'created_at', order: 'desc' } });
+        (inner || []).forEach(o => {
+          if(o.id && /\.(xlsx|xls|csv)$/i.test(o.name || '')){
+            candidates.push({ ...o, fullPath: folder.name + '/' + o.name });
+          }
+        });
+      }
+      candidates.sort((a,b) => String(b.created_at||'').localeCompare(String(a.created_at||'')));
+      if(candidates.length){
+        const c = candidates[0];
+        const path = c.fullPath || c.name;
+        setLoadStatus('Loading from storage: ' + path);
+        const { data: blob, error: e4 } = await sb.storage.from('desk-files').download(path);
+        if(e4){ setLoadStatus('Download failed: ' + e4.message, true); return; }
+        await loadWorkbook(await blob.arrayBuffer(), c.name);
+        return;
+      }
+      setLoadStatus('Cloud is empty. Admin PC: open Cloud files → choose DailyMIS workbook → Upload to cloud (wait until success).', true);
       return;
     }
-    setLoadStatus('Loading '+file.name+' for all users…');
-    const {data: blob, error: e2} = await sb.storage.from('desk-files').download(file.storage_path);
-    if(e2){ setLoadStatus('Download failed: '+e2.message, true); return; }
+
+    setLoadStatus('Loading ' + file.name + ' (' + Math.round((file.size_bytes||0)/1024) + ' KB)…');
+    const { data: blob, error: e2 } = await sb.storage.from('desk-files').download(file.storage_path);
+    if(e2){
+      setLoadStatus('Download failed: ' + e2.message + ' path=' + file.storage_path, true);
+      return;
+    }
     const buf = await blob.arrayBuffer();
     if(/\.json$/i.test(file.name)) loadMarginJson(new TextDecoder().decode(buf));
     else await loadWorkbook(buf, file.name);
   } catch(e) {
-    setLoadStatus('Auto-load: '+e.message, true);
+    setLoadStatus('Auto-load error: ' + e.message, true);
+    console.error(e);
   }
 }
 
@@ -890,37 +1047,53 @@ async function refreshFiles(){
 }
 async function uploadCloud(files, alsoLoad){
   const sb = S.sb || initSb();
-  if(!sb){ toast('Connect Supabase in Settings first'); setLoadStatus('No Supabase — multi-PC will not work', true); return; }
-  const cat = document.getElementById('fCat')?.value || 'dailymis';
+  if(!sb){
+    toast('Not connected — check config.json on GitHub');
+    setLoadStatus('Upload blocked: no Supabase config', true);
+    return;
+  }
+  const catSel = document.getElementById('fCat')?.value || 'dailymis';
   const note = document.getElementById('fNote')?.value || '';
   for(const file of files){
-    setLoadStatus('Uploading ' + file.name + ' (' + Math.round(file.size/1024/1024) + ' MB)…');
-    const path = cat + '/' + Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const {error: e1} = await sb.storage.from('desk-files').upload(path, file, {
+    let cat = catSel;
+    if(/\.(xlsx|xls|csv)$/i.test(file.name)) cat = 'dailymis';
+    if(/\.json$/i.test(file.name)) cat = 'margin';
+    const mb = (file.size/1024/1024).toFixed(1);
+    setLoadStatus('Uploading ' + file.name + ' (' + mb + ' MB) to cloud…');
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = cat + '/' + Date.now() + '_' + safe;
+    const { error: e1 } = await sb.storage.from('desk-files').upload(path, file, {
       upsert: true,
-      contentType: file.type || 'application/octet-stream'
+      contentType: file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
     if(e1){
-      setLoadStatus('Upload failed: ' + e1.message, true);
+      setLoadStatus('STORAGE upload failed: ' + e1.message, true);
       toast('Upload failed: ' + e1.message);
       return;
     }
-    const {error: e2} = await sb.from('desk_files').insert({
-      name: file.name, category: cat, size_bytes: file.size,
-      storage_path: path, uploaded_by: S.user?.adid || '', note,
+    const row = {
+      name: file.name,
+      category: cat,
+      size_bytes: file.size,
+      storage_path: path,
+      uploaded_by: S.user?.adid || S.user?.name || '',
+      note: note,
       mime: file.type || ''
-    });
-    if(e2) console.warn('meta', e2);
-    setLoadStatus('Uploaded ' + file.name + ' to cloud');
+    };
+    const { data: ins, error: e2 } = await sb.from('desk_files').insert(row).select().maybeSingle();
+    if(e2){
+      setLoadStatus('File in storage but DB row failed: ' + e2.message + ' — run schema.sql. Path: ' + path, true);
+      toast('DB metadata failed');
+      // still try load locally
+    } else {
+      setLoadStatus('Cloud OK: ' + file.name + ' → ' + path + (ins ? ' (id saved)' : ''));
+      toast('Uploaded to cloud — other PCs can load it now');
+    }
     if(alsoLoad){
       if(/\.json$/i.test(file.name)) loadMarginJson(await file.text());
-      else if(/\.(xlsx|xls|csv)$/i.test(file.name)) {
-        const buf = await file.arrayBuffer();
-        await loadWorkbook(buf, file.name);
-      }
+      else if(/\.(xlsx|xls|csv)$/i.test(file.name)) await loadWorkbook(await file.arrayBuffer(), file.name);
     }
   }
-  toast('Cloud upload done');
   refreshFiles();
 }
 async function downloadCloud(path, name){
@@ -1037,6 +1210,7 @@ document.getElementById('ncaQ').oninput=()=>renderNca();
 document.getElementById('ncaSt').onchange=()=>renderNca();
 document.querySelectorAll('[data-gt]').forEach(t=>t.onclick=()=>{document.querySelectorAll('[data-gt]').forEach(x=>x.classList.remove('on'));t.classList.add('on');renderGrowth()});
 document.getElementById('slabGo').onclick=renderInc;
+document.getElementById('btnReloadCloud')?.addEventListener('click', () => autoLoadLatestCloud());
 document.getElementById('fUp').onclick=()=>document.getElementById('fIn').click();
 document.getElementById('fIn').onchange=async e=>{
   if(e.target.files?.length) await uploadCloud([...e.target.files], true); // upload + load this PC
